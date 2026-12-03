@@ -129,8 +129,10 @@ export async function listInvoices(req, res, next) {
       ];
     }
 
-    if (startDate && endDate) {
-      query.invoiceDate = { $gte: startDate, $lte: endDate };
+    if (startDate || endDate) {
+      query.invoiceDate = {};
+      if (startDate) query.invoiceDate.$gte = startDate;
+      if (endDate) query.invoiceDate.$lte = endDate;
     }
 
     const invoices = await Invoice.find(query).sort({ invoiceDate: -1, createdAt: -1 });

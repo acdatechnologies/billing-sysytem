@@ -20,6 +20,7 @@ import {
 import { Invoice } from '../types';
 import { PrintInvoiceModal } from '../components/PrintInvoiceModal';
 import { invoiceApi } from '../api/invoiceApi';
+import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
 // import { whatsappApi } from '../api/whatsappApi';
 
 export const BillHistoryPage: React.FC = () => {
@@ -33,6 +34,31 @@ export const BillHistoryPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'CANCELLED'>('ALL');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'UNPAID'>('ALL');
+
+  // Pagination & Date Range Filter Hook
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    startDate,
+    endDate,
+    setDateRange,
+    clearDateFilter,
+    paginatedItems: paginatedInvoices,
+    getSerialNumber,
+  } = useTablePagination<Invoice>({
+    items: invoices,
+    initialPageSize: 10,
+    dateField: 'invoice_date',
+  });
+
+  // Reset to page 1 when search or dropdown filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, paymentStatusFilter, setCurrentPage]);
 
   // Selected Invoice Detail State
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -50,7 +76,9 @@ export const BillHistoryPage: React.FC = () => {
         search: search.trim() || undefined,
         status: statusFilter,
         paymentStatus: paymentStatusFilter,
-        limit: 100,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        limit: 500,
       });
       setInvoices(list || []);
     } catch (err) {
@@ -58,7 +86,7 @@ export const BillHistoryPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, paymentStatusFilter]);
+  }, [search, statusFilter, paymentStatusFilter, startDate, endDate]);
 
   useEffect(() => {
     fetchInvoices();
@@ -383,6 +411,14 @@ export const BillHistoryPage: React.FC = () => {
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          {/* Date Range Filter */}
+          <DateRangeFilter
+            startDate={startDate}
+            endDate={endDate}
+            onChange={setDateRange}
+            onClear={clearDateFilter}
+          />
+
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as any)}
@@ -411,6 +447,7 @@ export const BillHistoryPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
               <tr>
+                <th className="py-3 px-3 text-center w-12 font-semibold">S.No</th>
                 <th className="py-3 px-4 font-semibold">Invoice #</th>
                 <th className="py-3 px-3 font-semibold">Date & Time</th>
                 <th className="py-3 px-4 font-semibold">Customer Details</th>
@@ -423,19 +460,33 @@ export const BillHistoryPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {invoices.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
+                    Loading bill history...
+                  </td>
+                </tr>
+              ) : paginatedInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="py-12 text-center text-slate-400">
                     <History className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">No Invoices Found</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {search || startDate || endDate
+                        ? 'Try clearing your search or date filter.'
+                        : 'No invoices match the selected filters.'}
+                    </p>
                   </td>
                 </tr>
               ) : (
-                invoices.map((inv) => {
+                paginatedInvoices.map((inv, index) => {
                   const isCancelled = inv.status === 'CANCELLED';
 
                   return (
                     <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-3 text-center font-mono font-bold text-slate-500">
+                        {getSerialNumber(index)}
+                      </td>
                       <td className="py-3 px-4 font-mono font-bold text-red-700">{inv.invoice_number}</td>
 
                       <td className="py-3 px-3">
@@ -506,6 +557,18 @@ export const BillHistoryPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[10, 25, 50, 100]}
+          itemName="invoices"
+        />
       </div>
     </div>
   );
