@@ -17,7 +17,6 @@ import {
   Printer,
   Volume2,
   VolumeX,
-  Lock,
 } from 'lucide-react';
 import { Product, Invoice } from '../types';
 import {
@@ -793,16 +792,9 @@ export const BillingPage: React.FC = () => {
           </div>
 
           <div ref={nameWrapperRef} className="relative">
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[10px] text-slate-400 font-semibold uppercase">
-                Customer Name
-              </label>
-              {matchedCustomer && (
-                <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5">
-                  <Lock className="w-2.5 h-2.5" /> Locked
-                </span>
-              )}
-            </div>
+            <label className="block text-[10px] text-slate-400 font-semibold uppercase mb-1">
+              Customer Name
+            </label>
             <input
               type="text"
               placeholder="Customer name"
@@ -852,16 +844,9 @@ export const BillingPage: React.FC = () => {
           </div>
 
           <div ref={mobileWrapperRef} className="relative">
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[10px] text-slate-400 font-semibold uppercase">
-                Mobile Number
-              </label>
-              {matchedCustomer && (
-                <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                  ✓ {matchedCustomer.name}
-                </span>
-              )}
-            </div>
+            <label className="block text-[10px] text-slate-400 font-semibold uppercase mb-1">
+              Mobile Number
+            </label>
             <input
               type="tel"
               maxLength={10}
@@ -965,10 +950,6 @@ export const BillingPage: React.FC = () => {
                 onKeyDown={handleSearchKeyDown}
                 className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 text-slate-800"
               />
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Scanner Ready
-              </span>
               <button
                 type="button"
                 onClick={toggleScanSound}
