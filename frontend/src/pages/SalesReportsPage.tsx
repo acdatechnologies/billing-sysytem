@@ -26,15 +26,14 @@ import {
   ProductSalesItem,
   DailySalesItem,
 } from '../types';
+import { reportApi, formatLocalYMD } from '../api/reportApi';
 
 export const SalesReportsPage: React.FC = () => {
-  const [selectedPeriod, setSelectedPeriod] = useState<ReportFilter['period']>('THIS_MONTH');
-  const [customStartDate, setCustomStartDate] = useState<string>(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
+  const [selectedPeriod, setSelectedPeriod] = useState<ReportFilter['period']>('THIS_YEAR');
+  const [customStartDate, setCustomStartDate] = useState<string>(() =>
+    formatLocalYMD(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   );
-  const [customEndDate, setCustomEndDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [customEndDate, setCustomEndDate] = useState<string>(() => formatLocalYMD(new Date()));
   const [activeTab, setActiveTab] = useState<'tax' | 'payments' | 'products' | 'timeline'>('tax');
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -45,15 +44,13 @@ export const SalesReportsPage: React.FC = () => {
   const fetchReport = async () => {
     setLoading(true);
     try {
-      if (window.electronAPI) {
-        const filter: ReportFilter = {
-          period: selectedPeriod,
-          startDate: selectedPeriod === 'CUSTOM' ? customStartDate : undefined,
-          endDate: selectedPeriod === 'CUSTOM' ? customEndDate : undefined,
-        };
-        const data = await window.electronAPI.getSalesReport(filter);
-        setReport(data);
-      }
+      const filter: ReportFilter = {
+        period: selectedPeriod,
+        startDate: selectedPeriod === 'CUSTOM' ? customStartDate : undefined,
+        endDate: selectedPeriod === 'CUSTOM' ? customEndDate : undefined,
+      };
+      const data = await reportApi.getSalesReport(filter);
+      setReport(data);
     } catch (err: any) {
       console.error('Failed to load report:', err);
       setStatusMessage({ text: 'Failed to load report data: ' + err.message, type: 'error' });
@@ -79,7 +76,6 @@ export const SalesReportsPage: React.FC = () => {
   };
 
   const handleExportCSV = async (type: 'INVOICES' | 'GSTR1') => {
-    if (!window.electronAPI) return;
     setExporting(true);
     setStatusMessage(null);
     try {
@@ -88,7 +84,7 @@ export const SalesReportsPage: React.FC = () => {
         startDate: selectedPeriod === 'CUSTOM' ? customStartDate : undefined,
         endDate: selectedPeriod === 'CUSTOM' ? customEndDate : undefined,
       };
-      const result = await window.electronAPI.exportSalesReportCSV({ type, filter });
+      const result = await reportApi.exportSalesReportCSV({ type, filter });
       if (result.success) {
         setStatusMessage({
           text: `${type === 'GSTR1' ? 'GSTR-1 Tax Summary' : 'Sales Invoices'} exported: ${result.filename}`,

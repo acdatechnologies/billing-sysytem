@@ -69,7 +69,12 @@ export interface SalesReportSummary {
 
 function resolveDateRange(filter?: ReportFilter): { startDate: string; endDate: string; label: string } {
   const now = new Date();
-  const formatYMD = (d: Date) => d.toISOString().split('T')[0];
+  const formatYMD = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
 
   const period = filter?.period || 'THIS_MONTH';
 
