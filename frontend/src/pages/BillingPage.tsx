@@ -115,11 +115,56 @@ export const BillingPage: React.FC = () => {
       console.warn('[BillingPage] Failed to fetch products:', err);
     });
 
-    // 3. Customer Directory
-    customerApi.getCustomers().then((custList) => {
-      if (custList && Array.isArray(custList)) setCustomers(custList);
-    }).catch((err) => {
-      console.warn('[BillingPage] Failed to fetch customers:', err);
+    // 3. Customer Directory merged with historical invoice customers (newest first)
+    const normalizeMob10 = (raw: string | undefined | null) => {
+      const d = String(raw || '').replace(/\D/g, '');
+      if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+      if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+      return d;
+    };
+
+    Promise.all([
+      customerApi.getCustomers().catch((err) => {
+        console.warn('[BillingPage] Failed to fetch customers:', err);
+        return [];
+      }),
+      invoiceApi.getInvoices({ status: 'ALL', limit: 300 }).catch(() => []),
+    ]).then(([custList, invList]) => {
+      const byMobile = new Map<string, any>();
+      const noMobileList: any[] = [];
+
+      for (const c of custList || []) {
+        const mob = normalizeMob10(c.mobile);
+        const normalized = { ...c, mobile: mob || c.mobile, isPersisted: true };
+        if (mob && mob.length === 10) {
+          byMobile.set(mob, normalized);
+        } else {
+          noMobileList.push(normalized);
+        }
+      }
+
+      // Include customers from past invoices if not yet in Customers directory
+      for (const inv of invList || []) {
+        const mob = normalizeMob10(inv.customer_mobile);
+        const name = (inv.customer_name || '').trim();
+        if (
+          mob &&
+          mob.length === 10 &&
+          name &&
+          name.toLowerCase() !== 'walk-in customer' &&
+          !byMobile.has(mob)
+        ) {
+          byMobile.set(mob, {
+            id: `inv_cust_${mob}`,
+            name,
+            mobile: mob,
+            gstin: inv.customer_gstin || '',
+            isPersisted: false,
+          });
+        }
+      }
+
+      setCustomers([...Array.from(byMobile.values()), ...noMobileList]);
     });
   }, []);
 
@@ -632,10 +677,11 @@ export const BillingPage: React.FC = () => {
         hour12: true,
       });
 
-      let resolvedCustomerId = selectedCustomerId || matchedCustomer?.id || '';
+      const rawId = selectedCustomerId || matchedCustomer?.id || '';
+      let resolvedCustomerId = rawId && !String(rawId).startsWith('inv_cust_') ? rawId : '';
       let finalCustomerName = resolvedName;
 
-      // Auto-register customer when billing with a new 10-digit mobile number
+      // Auto-register customer when billing with a 10-digit mobile number not yet in Customers table
       if (trimmedMobile.length === 10 && !resolvedCustomerId) {
         try {
           const createdCust = await customerApi.createCustomer({
@@ -672,7 +718,7 @@ export const BillingPage: React.FC = () => {
       const payload = {
         invoiceDate,
         invoiceTime,
-        customerId: resolvedCustomerId || undefined,
+        customerId: resolvedCustomerId && !String(resolvedCustomerId).startsWith('inv_cust_') ? resolvedCustomerId : undefined,
         customerName: finalCustomerName,
         customerMobile: trimmedMobile || undefined,
         customerGstin: customerGstin.trim() || undefined,
