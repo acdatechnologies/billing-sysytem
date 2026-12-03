@@ -3,7 +3,6 @@ import {
   X,
   Printer,
   QrCode,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Copy,
@@ -11,7 +10,7 @@ import {
 import { Product } from '../types';
 import { productApi } from '../api/productApi';
 import { settingsApi } from '../api/settingsApi';
-import { generateUniqueBarcode, renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
+import { renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
 
 interface BarcodeLabelModalProps {
   isOpen: boolean;
@@ -27,7 +26,6 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
   isOpen,
   onClose,
   product,
-  existingBarcodes = [],
   onBarcodeAssigned,
 }) => {
   const [barcodeValue, setBarcodeValue] = useState('');
@@ -71,32 +69,6 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
   const variantLabel = [product.size ? `Size: ${product.size}` : '', product.color || '']
     .filter(Boolean)
     .join(' • ');
-
-  const handleAutoGenerateAndSave = async () => {
-    const newCode = generateUniqueBarcode(existingBarcodes);
-    setBarcodeValue(newCode);
-    setFeedback(null);
-
-    try {
-      setIsSavingBarcode(true);
-      const updated = await productApi.updateProduct(product.id, {
-        ...product,
-        barcode: newCode,
-      });
-      onBarcodeAssigned?.(updated);
-      setFeedback({
-        type: 'success',
-        message: `Barcode "${newCode}" generated and saved to ${product.name}.`,
-      });
-    } catch (err: any) {
-      setFeedback({
-        type: 'error',
-        message: err?.message || 'Generated locally, but failed to save to product.',
-      });
-    } finally {
-      setIsSavingBarcode(false);
-    }
-  };
 
   const handleSaveBarcodeOnly = async () => {
     const trimmed = barcodeValue.trim();
@@ -315,27 +287,16 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
             </div>
           )}
 
-          {/* Barcode Value & Auto Generate */}
+          {/* Barcode Value */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="font-semibold text-slate-700">Barcode Number</label>
-                <button
-                  type="button"
-                  onClick={handleAutoGenerateAndSave}
-                  disabled={isSavingBarcode}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-800 disabled:opacity-50"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  {isSavingBarcode ? 'Saving...' : 'Auto-Generate'}
-                </button>
-              </div>
+              <label className="block font-semibold text-slate-700 mb-1.5">Barcode Number</label>
               <div className="flex gap-1.5">
                 <input
                   type="text"
                   value={barcodeValue}
                   onChange={(e) => setBarcodeValue(e.target.value)}
-                  placeholder="Enter or generate barcode"
+                  placeholder="Enter barcode"
                   className="flex-1 px-3 py-2 rounded-lg border border-slate-300 font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                 />
                 {hasUnsavedBarcode && (
