@@ -299,3 +299,65 @@ export function validateStockAdjustment(data: StockAdjustmentValidationInput): V
     errors,
   };
 }
+
+// 8. Duplicate Product Checker (same Name + Size + Color + Brand + Fabric, or Code/Barcode)
+export function findDuplicateProductError(
+  existingProducts: Array<{
+    id?: string;
+    name?: string;
+    code?: string;
+    barcode?: string;
+    size?: string;
+    color?: string;
+    brand?: string;
+    fabric?: string;
+  }>,
+  candidate: {
+    name?: string;
+    code?: string;
+    barcode?: string;
+    size?: string;
+    color?: string;
+    brand?: string;
+    fabric?: string;
+  },
+  excludeId?: string | null
+): string | null {
+  const norm = (v?: string) => String(v || '').trim().toLowerCase();
+  const targetName = norm(candidate.name);
+  const targetCode = String(candidate.code || '').trim().toUpperCase();
+  const targetBarcode = norm(candidate.barcode);
+  const targetSize = norm(candidate.size);
+  const targetColor = norm(candidate.color);
+  const targetBrand = norm(candidate.brand);
+  const targetFabric = norm(candidate.fabric);
+
+  for (const p of existingProducts || []) {
+    if (excludeId && p.id === excludeId) continue;
+
+    if (targetCode && String(p.code || '').trim().toUpperCase() === targetCode) {
+      return `Product Code "${candidate.code}" already exists (${p.name}).`;
+    }
+
+    if (targetBarcode && norm(p.barcode) === targetBarcode) {
+      return `Duplicate barcode: "${candidate.barcode}" is already assigned to "${p.name}" (${p.code}).`;
+    }
+
+    if (
+      targetName &&
+      norm(p.name) === targetName &&
+      norm(p.size) === targetSize &&
+      norm(p.color) === targetColor &&
+      norm(p.brand) === targetBrand &&
+      norm(p.fabric) === targetFabric
+    ) {
+      const variantDetails = [candidate.size, candidate.color, candidate.brand, candidate.fabric]
+        .filter((x) => Boolean(x && x.trim()))
+        .join(' / ');
+      const suffix = variantDetails ? ` (${variantDetails})` : '';
+      return `Duplicate product: "${candidate.name?.trim()}"${suffix} already exists (${p.code}). Duplicate create or update is not allowed.`;
+    }
+  }
+
+  return null;
+}

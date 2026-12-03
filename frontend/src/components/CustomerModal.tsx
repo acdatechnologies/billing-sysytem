@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, User, Phone, Mail, MapPin, AlertCircle } from 'lucide-react';
+import { X, Save, User, Phone, Mail, MapPin } from 'lucide-react';
 import { Customer, CustomerInput } from '../types';
 import { customerApi } from '../api/customerApi';
 import { validateCustomer } from '../utils/validators';
+import { useToast } from './common';
 
 interface CustomerModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
   onSaved,
   customerToEdit,
 }) => {
+  const toast = useToast();
   const isEditing = Boolean(customerToEdit);
 
   const [formData, setFormData] = useState<CustomerInput>({
@@ -30,7 +32,6 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
     whatsapp_consent: 1,
   });
 
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -57,7 +58,6 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
         whatsapp_consent: 1,
       });
     }
-    setError(null);
   }, [customerToEdit, isOpen]);
 
   if (!isOpen) return null;
@@ -66,7 +66,6 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setFieldErrors({});
 
     const validation = validateCustomer({
@@ -78,7 +77,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
 
     if (!validation.isValid) {
       setFieldErrors(validation.errors);
-      setError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
@@ -86,13 +85,15 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
       setIsSubmitting(true);
       if (isEditing && customerToEdit) {
         await customerApi.updateCustomer(customerToEdit.id, formData);
+        toast.success(`Customer "${formData.name}" updated successfully!`);
       } else {
         await customerApi.createCustomer(formData);
+        toast.success(`Customer "${formData.name}" registered successfully!`);
       }
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to save customer');
+      toast.error(err.message || 'Failed to save customer');
     } finally {
       setIsSubmitting(false);
     }
@@ -123,13 +124,6 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
-
-        {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs font-semibold text-red-700">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">

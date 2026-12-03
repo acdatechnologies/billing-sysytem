@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Boxes, PlusCircle, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { X, Save, Boxes, PlusCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { Product, StockAdjustmentInput } from '../types';
 import { inventoryApi } from '../api/inventoryApi';
 import { validateStockAdjustment } from '../utils/validators';
+import { useToast } from './common';
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -17,10 +18,10 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   onSaved,
   product,
 }) => {
+  const toast = useToast();
   const [movementType, setMovementType] = useState<'RESTOCK' | 'CORRECTION' | 'DAMAGE' | 'RETURN'>('RESTOCK');
   const [quantity, setQuantity] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -28,7 +29,6 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
       setMovementType('RESTOCK');
       setQuantity(1);
       setNotes('');
-      setError(null);
     }
   }, [product, isOpen]);
 
@@ -50,7 +50,6 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
 
     const mappedType = movementType === 'CORRECTION' ? 'AUDIT_CORRECTION' : movementType;
 
@@ -63,7 +62,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     });
 
     if (!validation.isValid) {
-      setError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
@@ -76,10 +75,11 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         reason: mappedType,
         notes: notes.trim() || undefined,
       });
+      toast.success(`Stock for "${product.name}" adjusted successfully!`);
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to adjust stock');
+      toast.error(err.message || 'Failed to adjust stock');
     } finally {
       setIsSubmitting(false);
     }
@@ -126,13 +126,6 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
             </div>
           </div>
         </div>
-
-        {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs font-semibold text-red-700">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
           {/* Movement Type Radio Cards */}

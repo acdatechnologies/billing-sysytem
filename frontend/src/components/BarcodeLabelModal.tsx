@@ -11,6 +11,7 @@ import { Product } from '../types';
 import { productApi } from '../api/productApi';
 import { settingsApi } from '../api/settingsApi';
 import { renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
+import { useToast } from './common';
 
 interface BarcodeLabelModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
   product,
   onBarcodeAssigned,
 }) => {
+  const toast = useToast();
   const [barcodeValue, setBarcodeValue] = useState('');
   const [copies, setCopies] = useState<number>(1);
   const [layout, setLayout] = useState<LabelLayout>('A4_SHEET');
@@ -37,14 +39,12 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
   const [shopName, setShopName] = useState('VND Tech Enterprises');
   const [isSavingBarcode, setIsSavingBarcode] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     if (!isOpen || !product) return;
 
     setBarcodeValue((product.barcode || product.code || '').trim());
     setCopies(Math.min(100, Math.max(1, product.current_stock > 0 ? Math.min(product.current_stock, 12) : 1)));
-    setFeedback(null);
 
     settingsApi
       .getBusinessInfo()
@@ -80,15 +80,9 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
         barcode: trimmed,
       });
       onBarcodeAssigned?.(updated);
-      setFeedback({
-        type: 'success',
-        message: `Barcode "${trimmed}" saved to ${product.name}.`,
-      });
+      toast.success(`Barcode "${trimmed}" saved to ${product.name}.`);
     } catch (err: any) {
-      setFeedback({
-        type: 'error',
-        message: err?.message || 'Failed to save barcode.',
-      });
+      toast.error(err?.message || 'Failed to save barcode.');
     } finally {
       setIsSavingBarcode(false);
     }
@@ -186,7 +180,7 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
 
   const handlePrintLabels = async () => {
     if (!barcodeValue.trim() || !barcodeSvg) {
-      setFeedback({ type: 'error', message: 'Please enter or auto-generate a valid barcode first.' });
+      toast.error('Please enter or auto-generate a valid barcode first.');
       return;
     }
 
@@ -194,7 +188,6 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
 
     try {
       setIsPrinting(true);
-      setFeedback(null);
 
       // In Electron desktop mode, use dedicated background print service
       if (window.electronAPI?.printInvoice) {
@@ -204,9 +197,9 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
           silent: false,
         });
         if (result.success) {
-          setFeedback({ type: 'success', message: 'Barcode stickers sent to printer!' });
+          toast.success('Barcode stickers sent to printer!');
         } else {
-          setFeedback({ type: 'error', message: result.message || 'Printing failed.' });
+          toast.error(result.message || 'Printing failed.');
         }
         return;
       }
@@ -233,10 +226,10 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
             document.body.removeChild(iframe);
           }, 1000);
         }, 150);
-        setFeedback({ type: 'success', message: 'Print dialog opened for barcode stickers.' });
+        toast.success('Print dialog opened for barcode stickers.');
       }
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to print barcode labels.' });
+      toast.error(err?.message || 'Failed to print barcode labels.');
     } finally {
       setIsPrinting(false);
     }
@@ -270,23 +263,6 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
 
         {/* Body */}
         <div className="p-6 space-y-5 text-xs">
-          {feedback && (
-            <div
-              className={`p-3 rounded-lg border flex items-center gap-2 ${
-                feedback.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-red-50 border-red-200 text-red-700'
-              }`}
-            >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
-
           {/* Barcode Value */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

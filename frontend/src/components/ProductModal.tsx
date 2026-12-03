@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, FolderPlus, AlertCircle } from 'lucide-react';
+import { X, Save, FolderPlus } from 'lucide-react';
 import { Product, ProductInput, ProductCategory } from '../types';
 import { productApi } from '../api/productApi';
-import { validateProduct } from '../utils/validators';
+import { validateProduct, findDuplicateProductError } from '../utils/validators';
 import { generateUniqueBarcode } from '../utils/barcodeUtils';
+import { useToast } from './common';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   categories,
   onCategoryCreated,
 }) => {
+  const toast = useToast();
   const isEditing = Boolean(productToEdit);
 
   const [formData, setFormData] = useState<ProductInput>({
@@ -56,13 +58,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [isCustomSize, setIsCustomSize] = useState(false);
   const [isCustomColor, setIsCustomColor] = useState(false);
   const [isCustomFabric, setIsCustomFabric] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Quick Add Category Modal state
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCatName, setNewCatName] = useState('');
-  const [catError, setCatError] = useState<string | null>(null);
 
   useEffect(() => {
     if (productToEdit) {
@@ -123,7 +123,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         isCancelled = true;
       };
     }
-    setError(null);
   }, [productToEdit, isOpen, categories]);
 
   if (!isOpen) return null;
@@ -143,7 +142,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     e.preventDefault();
     const trimmed = newCatName.trim();
     if (!trimmed) {
-      setCatError('Category name is required.');
+      toast.error('Category name is required.');
       return;
     }
 
@@ -153,7 +152,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setFormData((prev) => ({ ...prev, category_id: existing.id }));
       setNewCatName('');
       setShowAddCategory(false);
-      setCatError(null);
       return;
     }
 
@@ -163,20 +161,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setFormData((prev) => ({ ...prev, category_id: created.id }));
       setNewCatName('');
       setShowAddCategory(false);
-      setCatError(null);
+      toast.success(`Category "${created.name}" added.`);
     } catch (err: any) {
       const msg = err.message || '';
       if (msg.includes('11000') || msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('already exists')) {
-        setCatError(`Category "${trimmed}" already exists. Please choose another name.`);
+        toast.error(`Category "${trimmed}" already exists. Please choose another name.`);
       } else {
-        setCatError(msg || 'Failed to create category');
+        toast.error(msg || 'Failed to create category');
       }
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setFieldErrors({});
 
     const validation = validateProduct({
@@ -192,12 +189,24 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
     if (!validation.isValid) {
       setFieldErrors(validation.errors);
-      setError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
     try {
       setIsSubmitting(true);
+      const allProducts = await productApi.getProducts({ stockStatus: 'ALL' }).catch(() => []);
+      const dupError = findDuplicateProductError(
+        allProducts,
+        formData,
+        isEditing && productToEdit ? productToEdit.id : null
+      );
+      if (dupError) {
+        toast.error(dupError);
+        setIsSubmitting(false);
+        return;
+      }
+
       const catObj = categories.find((c) => c.id === formData.category_id);
       const submissionData = {
         ...formData,
@@ -205,13 +214,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       };
       if (isEditing && productToEdit) {
         await productApi.updateProduct(productToEdit.id, submissionData as any);
+        toast.success(`Product "${formData.name}" updated successfully!`);
       } else {
         await productApi.createProduct(submissionData as any);
+        toast.success(`Product "${formData.name}" added successfully!`);
       }
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Error saving product');
+      toast.error(err.message || 'Error saving product');
     } finally {
       setIsSubmitting(false);
     }
@@ -237,14 +248,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {/* Error notification */}
-        {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs font-semibold text-red-700">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
@@ -320,7 +323,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     onChange={(e) => setNewCatName(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs"
                   />
-                  {catError && <p className="text-[10px] text-red-600 font-medium">{catError}</p>}
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"

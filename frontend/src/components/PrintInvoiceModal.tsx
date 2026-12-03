@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Invoice, PrinterDevice } from '../types';
 import { settingsApi } from '../api/settingsApi';
+import { useToast } from './common';
 
 interface PrintInvoiceModalProps {
   isOpen: boolean;
@@ -26,13 +27,13 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
   invoice,
   defaultPaperFormat = 'A4',
 }) => {
+  const toast = useToast();
   const [paperFormat, setPaperFormat] = useState<'58mm' | '80mm' | 'A4' | 'A5'>(defaultPaperFormat);
   const [printers, setPrinters] = useState<PrinterDevice[]>([]);
   const [selectedPrinter, setSelectedPrinter] = useState<string>('');
   const [isSilent, setIsSilent] = useState<boolean>(false);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -50,7 +51,6 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
           if (defaultP) setSelectedPrinter(defaultP.name);
         })
         .catch(console.error);
-      setFeedback(null);
     }
   }, [isOpen, invoice]);
 
@@ -72,7 +72,6 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
   const handlePrint = async () => {
     try {
       setIsPrinting(true);
-      setFeedback(null);
 
       const htmlContent = getPrintHtml();
       const result = await settingsApi.printInvoice({
@@ -83,12 +82,12 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
       });
 
       if (result.success) {
-        setFeedback({ type: 'success', message: result.message || 'Invoice printed successfully!' });
+        toast.success(result.message || 'Invoice printed successfully!');
       } else {
-        setFeedback({ type: 'error', message: result.message || 'Failed to print invoice.' });
+        toast.error(result.message || 'Failed to print invoice.');
       }
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Printing error.' });
+      toast.error(err.message || 'Printing error.');
     } finally {
       setIsPrinting(false);
     }
@@ -97,7 +96,6 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
   const handleExportPdf = async () => {
     try {
       setIsExporting(true);
-      setFeedback(null);
 
       const htmlContent = getPrintHtml();
       const defaultFilename = `Invoice_${invoice.invoice_number.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
@@ -109,12 +107,12 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
       });
 
       if (result.success) {
-        setFeedback({ type: 'success', message: `PDF saved successfully at: ${result.filePath || 'Downloads'}` });
+        toast.success(`PDF saved successfully at: ${result.filePath || 'Downloads'}`);
       } else {
-        setFeedback({ type: 'error', message: 'PDF export cancelled or failed.' });
+        toast.error('PDF export cancelled or failed.');
       }
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Failed to export PDF.' });
+      toast.error(err.message || 'Failed to export PDF.');
     } finally {
       setIsExporting(false);
     }
@@ -237,24 +235,6 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Status Notification */}
-        {feedback && (
-          <div
-            className={`px-6 py-2.5 text-xs font-semibold flex items-center gap-2 ${
-              feedback.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-b border-emerald-200'
-                : 'bg-red-50 text-red-800 border-b border-red-200'
-            }`}
-          >
-            {feedback.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-            )}
-            <span>{feedback.message}</span>
-          </div>
-        )}
 
         {/* Scrollable Document Preview Area */}
         <div className="flex-1 overflow-y-auto p-6 bg-slate-200/50 flex justify-center">

@@ -24,9 +24,10 @@ import { Product, StockMovement, InventorySummary, StockAdjustmentInput } from '
 import { inventoryApi } from '../api/inventoryApi';
 import { productApi } from '../api/productApi';
 import { validateStockAdjustment } from '../utils/validators';
-import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
+import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../components/common';
 
 export const InventoryPage: React.FC = () => {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'STOCK' | 'LOGS'>('STOCK');
   const [view, setView] = useState<'LIST' | 'ADJUST'>('LIST');
 
@@ -76,9 +77,7 @@ export const InventoryPage: React.FC = () => {
   const [adjustmentType, setAdjustmentType] = useState<'RESTOCK' | 'CORRECTION' | 'DAMAGE' | 'RETURN'>('RESTOCK');
   const [adjustmentQty, setAdjustmentQty] = useState<number>(1);
   const [adjustmentNotes, setAdjustmentNotes] = useState<string>('');
-  const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   const fetchInventoryData = useCallback(async () => {
     try {
@@ -117,7 +116,6 @@ export const InventoryPage: React.FC = () => {
     setAdjustmentType('RESTOCK');
     setAdjustmentQty(1);
     setAdjustmentNotes('');
-    setAdjustmentError(null);
     setView('ADJUST');
   };
 
@@ -136,7 +134,7 @@ export const InventoryPage: React.FC = () => {
     });
 
     if (!validation.isValid) {
-      setAdjustmentError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
@@ -149,12 +147,11 @@ export const InventoryPage: React.FC = () => {
         reason: mappedType,
         notes: adjustmentNotes.trim() || undefined,
       });
-      setFeedbackMessage(`Stock for "${selectedProduct.name}" updated successfully!`);
+      toast.success(`Stock for "${selectedProduct.name}" updated successfully!`);
       await fetchInventoryData();
       setView('LIST');
-      setTimeout(() => setFeedbackMessage(null), 5000);
     } catch (err: any) {
-      setAdjustmentError(err.message || 'Failed to adjust stock');
+      toast.error(err.message || 'Failed to adjust stock');
     } finally {
       setIsSubmitting(false);
     }
@@ -248,13 +245,6 @@ export const InventoryPage: React.FC = () => {
           </div>
 
           <form onSubmit={handleAdjustmentSubmit} className="p-6 space-y-6">
-            {adjustmentError && (
-              <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>{adjustmentError}</span>
-              </div>
-            )}
-
             {/* Current vs Projected Stock Preview */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center justify-around">
               <div className="text-center">
@@ -350,17 +340,6 @@ export const InventoryPage: React.FC = () => {
   // -------------------------------------------------------------
   return (
     <div className="space-y-6 pb-12">
-      {/* Toast Feedback */}
-      {feedbackMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>{feedbackMessage}</span>
-          </div>
-          <button onClick={() => setFeedbackMessage(null)} className="text-slate-400 hover:text-slate-600">✕</button>
-        </div>
-      )}
-
       {/* Top 4 KPI Summary Cards */}
       {(() => {
         const displayUnits = Number(summary?.totalUnits) || products.reduce((acc, p) => acc + (Number(p.current_stock) || 0), 0);

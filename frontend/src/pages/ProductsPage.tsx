@@ -25,8 +25,8 @@ import {
 import { Product, ProductCategory, ProductInput, StockAdjustmentInput } from '../types';
 import { productApi } from '../api/productApi';
 import { inventoryApi } from '../api/inventoryApi';
-import { validateProduct, validateStockAdjustment } from '../utils/validators';
-import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
+import { validateProduct, validateStockAdjustment, findDuplicateProductError } from '../utils/validators';
+import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../components/common';
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { generateUniqueBarcode, renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
 
@@ -39,6 +39,7 @@ const TEXTILE_FABRICS = ['Cotton', 'Pure Silk', 'Art Silk', 'Linen', 'Rayon', 'P
 const TEXTILE_GENDERS = ["Men's Wear", "Women's Wear", "Boys", "Girls", "Kids / Baby", "Unisex", "Home Textiles"];
 
 export const ProductsPage: React.FC = () => {
+  const toast = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,25 +104,21 @@ export const ProductsPage: React.FC = () => {
   const [isCustomSize, setIsCustomSize] = useState(false);
   const [isCustomColor, setIsCustomColor] = useState(false);
   const [isCustomFabric, setIsCustomFabric] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Quick Add Category State inside Form
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCatName, setNewCatName] = useState('');
-  const [catError, setCatError] = useState<string | null>(null);
 
   // Stock Adjustment State
   const [productToAdjust, setProductToAdjust] = useState<Product | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<'RESTOCK' | 'CORRECTION' | 'DAMAGE' | 'RETURN'>('RESTOCK');
   const [adjustmentQty, setAdjustmentQty] = useState<number>(1);
   const [adjustmentNotes, setAdjustmentNotes] = useState<string>('');
-  const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
 
   // Delete Confirmation, Barcode Sticker Modal & Alerts
   const [deleteConfirmProduct, setDeleteConfirmProduct] = useState<Product | null>(null);
   const [barcodeLabelProduct, setBarcodeLabelProduct] = useState<Product | null>(null);
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -187,7 +184,6 @@ export const ProductsPage: React.FC = () => {
     setIsCustomSize(false);
     setIsCustomColor(false);
     setIsCustomFabric(false);
-    setFormError(null);
     setView('FORM');
   };
 
@@ -216,7 +212,6 @@ export const ProductsPage: React.FC = () => {
     setIsCustomSize(Boolean(product.size && !TEXTILE_SIZES.includes(product.size)));
     setIsCustomColor(Boolean(product.color && !TEXTILE_COLORS.includes(product.color)));
     setIsCustomFabric(Boolean(product.fabric && !TEXTILE_FABRICS.includes(product.fabric)));
-    setFormError(null);
     setView('FORM');
   };
 
@@ -226,14 +221,12 @@ export const ProductsPage: React.FC = () => {
     setAdjustmentType('RESTOCK');
     setAdjustmentQty(1);
     setAdjustmentNotes('');
-    setAdjustmentError(null);
     setView('ADJUST');
   };
 
   // Handle Product Form Submit
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormError(null);
 
     const validation = validateProduct({
       name: formData.name,
@@ -247,12 +240,24 @@ export const ProductsPage: React.FC = () => {
     });
 
     if (!validation.isValid) {
-      setFormError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
     try {
       setIsSubmitting(true);
+      const allProducts = await productApi.getProducts({ stockStatus: 'ALL' }).catch(() => products);
+      const dupError = findDuplicateProductError(
+        allProducts,
+        formData,
+        productToEdit ? productToEdit.id : null
+      );
+      if (dupError) {
+        toast.error(dupError);
+        setIsSubmitting(false);
+        return;
+      }
+
       const catObj = categories.find((c) => c.id === formData.category_id);
       const submissionData = {
         ...formData,
@@ -260,16 +265,15 @@ export const ProductsPage: React.FC = () => {
       };
       if (productToEdit) {
         await productApi.updateProduct(productToEdit.id, submissionData);
-        setFeedbackMessage(`Product "${formData.name}" updated successfully!`);
+        toast.success(`Product "${formData.name}" updated successfully!`);
       } else {
         await productApi.createProduct(submissionData);
-        setFeedbackMessage(`Product "${formData.name}" added successfully!`);
+        toast.success(`Product "${formData.name}" added successfully!`);
       }
       await fetchData();
       setView('LIST');
-      setTimeout(() => setFeedbackMessage(null), 5000);
     } catch (err: any) {
-      setFormError(err.message || 'Failed to save product');
+      toast.error(err.message || 'Failed to save product');
     } finally {
       setIsSubmitting(false);
     }
@@ -286,23 +290,22 @@ export const ProductsPage: React.FC = () => {
       setFormData({ ...formData, category_id: existing.id });
       setNewCatName('');
       setShowAddCategory(false);
-      setCatError(null);
       return;
     }
 
     try {
-      setCatError(null);
       const cat = await productApi.createCategory(trimmed);
       setCategories([...categories, cat]);
       setFormData({ ...formData, category_id: cat.id });
       setNewCatName('');
       setShowAddCategory(false);
+      toast.success(`Category "${cat.name}" added.`);
     } catch (err: any) {
       const msg = err.message || '';
       if (msg.includes('11000') || msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('already exists')) {
-        setCatError(`Category "${trimmed}" already exists. Please choose another name.`);
+        toast.error(`Category "${trimmed}" already exists. Please choose another name.`);
       } else {
-        setCatError(msg || 'Failed to create category');
+        toast.error(msg || 'Failed to create category');
       }
     }
   };
@@ -323,7 +326,7 @@ export const ProductsPage: React.FC = () => {
     });
 
     if (!validation.isValid) {
-      setAdjustmentError(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
@@ -336,12 +339,11 @@ export const ProductsPage: React.FC = () => {
         reason: mappedType,
         notes: adjustmentNotes.trim() || undefined,
       });
-      setFeedbackMessage(`Stock for "${productToAdjust.name}" adjusted successfully!`);
+      toast.success(`Stock for "${productToAdjust.name}" adjusted successfully!`);
       await fetchData();
       setView('LIST');
-      setTimeout(() => setFeedbackMessage(null), 5000);
     } catch (err: any) {
-      setAdjustmentError(err.message || 'Failed to adjust stock');
+      toast.error(err.message || 'Failed to adjust stock');
     } finally {
       setIsSubmitting(false);
     }
@@ -352,11 +354,10 @@ export const ProductsPage: React.FC = () => {
     if (!deleteConfirmProduct) return;
     try {
       await productApi.deleteProduct(deleteConfirmProduct.id);
-      setFeedbackMessage(`Product "${deleteConfirmProduct.name}" deleted successfully.`);
-      setTimeout(() => setFeedbackMessage(null), 5000);
+      toast.success(`Product "${deleteConfirmProduct.name}" deleted successfully.`);
       fetchData();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete product');
+      toast.error(err.message || 'Failed to delete product');
     } finally {
       setDeleteConfirmProduct(null);
     }
@@ -420,13 +421,6 @@ export const ProductsPage: React.FC = () => {
           </div>
 
           <form onSubmit={handleProductSubmit} className="p-6 space-y-6">
-            {formError && (
-              <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>{formError}</span>
-              </div>
-            )}
-
             {/* General Information */}
             <div>
               <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">General Information</h3>
@@ -534,7 +528,6 @@ export const ProductsPage: React.FC = () => {
                       ))}
                     </select>
                   )}
-                  {catError && <p className="text-[11px] text-red-500 mt-1">{catError}</p>}
                 </div>
               </div>
             </div>
@@ -918,13 +911,6 @@ export const ProductsPage: React.FC = () => {
           </div>
 
           <form onSubmit={handleAdjustmentSubmit} className="p-6 space-y-6">
-            {adjustmentError && (
-              <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>{adjustmentError}</span>
-              </div>
-            )}
-
             {/* Current vs Projected Stock Preview */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center justify-around">
               <div className="text-center">
@@ -1020,17 +1006,6 @@ export const ProductsPage: React.FC = () => {
   // -------------------------------------------------------------
   return (
     <div className="space-y-5 pb-12">
-      {/* Toast Feedback */}
-      {feedbackMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>{feedbackMessage}</span>
-          </div>
-          <button onClick={() => setFeedbackMessage(null)} className="text-slate-400 hover:text-slate-600">✕</button>
-        </div>
-      )}
-
       {/* Filter and Action Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Search */}

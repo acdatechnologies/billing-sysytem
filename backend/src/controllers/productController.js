@@ -190,6 +190,54 @@ export async function getProductById(req, res, next) {
   }
 }
 
+async function findDuplicateProduct(businessId, payload, excludeId = null) {
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const candidates = await Product.find(
+    { businessId },
+    { productId: 1, name: 1, code: 1, barcode: 1, size: 1, color: 1, brand: 1, fabric: 1 }
+  ).lean();
+
+  const targetName = norm(payload.name);
+  const targetCode = String(payload.code || '').trim().toUpperCase();
+  const targetBarcode = norm(payload.barcode);
+  const targetSize = norm(payload.size);
+  const targetColor = norm(payload.color);
+  const targetBrand = norm(payload.brand);
+  const targetFabric = norm(payload.fabric);
+
+  for (const p of candidates) {
+    const pid = p.productId || p._id?.toString();
+    if (excludeId && (pid === excludeId || p._id?.toString() === excludeId)) {
+      continue;
+    }
+
+    if (targetCode && String(p.code || '').trim().toUpperCase() === targetCode) {
+      return `Product with code "${payload.code}" already exists.`;
+    }
+
+    if (targetBarcode && norm(p.barcode) === targetBarcode) {
+      return `Duplicate barcode: "${payload.barcode}" is already assigned to "${p.name}" (${p.code}).`;
+    }
+
+    if (
+      targetName &&
+      norm(p.name) === targetName &&
+      norm(p.size) === targetSize &&
+      norm(p.color) === targetColor &&
+      norm(p.brand) === targetBrand &&
+      norm(p.fabric) === targetFabric
+    ) {
+      const variantDetails = [payload.size, payload.color, payload.brand, payload.fabric]
+        .filter((x) => Boolean(x && String(x).trim()))
+        .join(' / ');
+      const suffix = variantDetails ? ` (${variantDetails})` : '';
+      return `Duplicate product: "${payload.name}"${suffix} already exists (${p.code}). Create/Update is not allowed for duplicate items.`;
+    }
+  }
+
+  return null;
+}
+
 export async function createProduct(req, res, next) {
   try {
     const businessId = req.businessId || 'default';
@@ -207,12 +255,11 @@ export async function createProduct(req, res, next) {
       if (cat) payload.categoryName = cat.name;
     }
 
-    // Check code uniqueness
-    const existing = await Product.findOne({ businessId, code: payload.code });
-    if (existing) {
+    const dupError = await findDuplicateProduct(businessId, payload, null);
+    if (dupError) {
       return res.status(409).json({
         success: false,
-        error: `Product with code "${payload.code}" already exists.`,
+        error: dupError,
       });
     }
 
@@ -241,6 +288,14 @@ export async function updateProduct(req, res, next) {
         ],
       });
       if (cat) payload.categoryName = cat.name;
+    }
+
+    const dupError = await findDuplicateProduct(businessId, payload, id);
+    if (dupError) {
+      return res.status(409).json({
+        success: false,
+        error: dupError,
+      });
     }
 
     const updated = await Product.findOneAndUpdate(

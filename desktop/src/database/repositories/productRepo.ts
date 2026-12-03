@@ -113,17 +113,78 @@ export function getNextProductCode(db: Database.Database, businessId = 'biz_defa
   return `PRO${String(nextNum).padStart(2, '0')}`;
 }
 
+function assertNoDuplicateProduct(
+  db: Database.Database,
+  businessId: string,
+  candidate: {
+    name: string;
+    code?: string;
+    barcode?: string | null;
+    size?: string | null;
+    color?: string | null;
+    brand?: string | null;
+    fabric?: string | null;
+  },
+  excludeId?: string
+) {
+  const norm = (v: any) => String(v || '').trim().toLowerCase();
+  const rows = db
+    .prepare('SELECT id, name, code, barcode, size, color, brand, fabric FROM products WHERE business_id = ?')
+    .all(businessId) as any[];
+
+  const targetName = norm(candidate.name);
+  const targetCode = String(candidate.code || '').trim().toUpperCase();
+  const targetBarcode = norm(candidate.barcode);
+  const targetSize = norm(candidate.size);
+  const targetColor = norm(candidate.color);
+  const targetBrand = norm(candidate.brand);
+  const targetFabric = norm(candidate.fabric);
+
+  for (const r of rows) {
+    if (excludeId && r.id === excludeId) continue;
+
+    if (targetCode && String(r.code || '').trim().toUpperCase() === targetCode) {
+      throw new Error(`Product Code "${candidate.code}" already exists.`);
+    }
+
+    if (targetBarcode && norm(r.barcode) === targetBarcode) {
+      throw new Error(`Duplicate barcode: "${candidate.barcode}" is already assigned to "${r.name}" (${r.code}).`);
+    }
+
+    if (
+      targetName &&
+      norm(r.name) === targetName &&
+      norm(r.size) === targetSize &&
+      norm(r.color) === targetColor &&
+      norm(r.brand) === targetBrand &&
+      norm(r.fabric) === targetFabric
+    ) {
+      const variantDetails = [candidate.size, candidate.color, candidate.brand, candidate.fabric]
+        .filter((x) => Boolean(x && String(x).trim()))
+        .join(' / ');
+      const suffix = variantDetails ? ` (${variantDetails})` : '';
+      throw new Error(
+        `Duplicate product: "${candidate.name.trim()}"${suffix} already exists (${r.code}). Create/Update is not allowed for duplicate items.`
+      );
+    }
+  }
+}
+
 export function createProduct(db: Database.Database, input: ProductInput, businessId = 'biz_default_001') {
   // If no code provided, auto-generate sequential PRO01, PRO02...
   const productCode = (input.code && input.code.trim() !== '')
     ? input.code.trim().toUpperCase()
     : getNextProductCode(db, businessId);
 
-  // Validate unique code
-  const existingCode = db.prepare('SELECT id FROM products WHERE code = ? AND business_id = ?').get(productCode, businessId);
-  if (existingCode) {
-    throw new Error(`Product Code "${productCode}" already exists.`);
-  }
+  assertNoDuplicateProduct(db, businessId, {
+    name: input.name,
+    code: productCode,
+    barcode: input.barcode,
+    size: input.size,
+    color: input.color,
+    brand: input.brand,
+    fabric: input.fabric,
+  });
 
   const id = `prod_${uuidv4().replace(/-/g, '').slice(0, 12)}`;
   const now = new Date().toISOString();
@@ -222,17 +283,20 @@ export function updateProduct(db: Database.Database, id: string, input: Partial<
     throw new Error('Product not found.');
   }
 
-  // Check code uniqueness if code changed
-  if (input.code && input.code.trim().toUpperCase() !== existing.code) {
-    const codeConflict = db.prepare('SELECT id FROM products WHERE code = ? AND id != ? AND business_id = ?').get(
-      input.code.trim().toUpperCase(),
-      id,
-      businessId
-    );
-    if (codeConflict) {
-      throw new Error(`Product Code "${input.code}" already exists.`);
-    }
-  }
+  assertNoDuplicateProduct(
+    db,
+    businessId,
+    {
+      name: input.name !== undefined ? input.name : existing.name,
+      code: input.code !== undefined ? input.code : existing.code,
+      barcode: input.barcode !== undefined ? input.barcode : existing.barcode,
+      size: input.size !== undefined ? input.size : existing.size,
+      color: input.color !== undefined ? input.color : existing.color,
+      brand: input.brand !== undefined ? input.brand : existing.brand,
+      fabric: input.fabric !== undefined ? input.fabric : existing.fabric,
+    },
+    id
+  );
 
   const now = new Date().toISOString();
 

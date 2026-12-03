@@ -19,6 +19,7 @@ import {
 import { BusinessInfo, PrinterDevice, SyncStatus } from '../types';
 import { settingsApi } from '../api/settingsApi';
 import { syncApi } from '../api/syncApi';
+import { useToast } from '../components/common';
 
 interface SettingsPageProps {
   businessInfo?: BusinessInfo;
@@ -26,6 +27,7 @@ interface SettingsPageProps {
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefresh }) => {
+  const toast = useToast();
   const [appInfo, setAppInfo] = useState<any>(null);
   const [printers, setPrinters] = useState<PrinterDevice[]>([]);
   const [selectedPrinter, setSelectedPrinter] = useState<string>('');
@@ -49,9 +51,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   const [loginEmail, setLoginEmail] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [loginServerUrl, setLoginServerUrl] = useState<string>('http://localhost:5000');
-  const [loginError, setLoginError] = useState<string | null>(null);
-
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const loadData = useCallback(() => {
     settingsApi.getAppInfo().then(setAppInfo).catch(console.error);
@@ -75,15 +74,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   const handleSavePrinterSettings = async () => {
     try {
       setIsSaving(true);
-      setFeedback(null);
       await settingsApi.savePrinterSettings({
         paperSize,
         defaultPrinter: selectedPrinter || undefined,
       });
-      setFeedback({ type: 'success', message: 'Printer configuration saved successfully.' });
+      toast.success('Printer configuration saved successfully.');
       onRefresh();
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Failed to save settings.' });
+      toast.error(err.message || 'Failed to save settings.');
     } finally {
       setIsSaving(false);
     }
@@ -92,7 +90,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   const handleRunTestPrint = async () => {
     try {
       setIsTesting(true);
-      setFeedback(null);
 
       const testSlipHtml = `
         <div style="text-align: center; font-family: monospace; padding: 10px;">
@@ -115,9 +112,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
         silent: false,
       });
 
-      setFeedback({ type: 'success', message: 'Test slip sent to printer successfully.' });
+      toast.success('Test slip sent to printer successfully.');
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Test print failed.' });
+      toast.error(err.message || 'Test print failed.');
     } finally {
       setIsTesting(false);
     }
@@ -126,15 +123,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   const handleTriggerSync = async () => {
     try {
       setIsSyncing(true);
-      setFeedback(null);
       const res = await syncApi.triggerSync();
-      setFeedback({
-        type: 'success',
-        message: res.message || `Sync completed: ${res.syncedCount ?? 0} changes synchronized with cloud.`,
-      });
+      toast.success(res.message || `Sync completed: ${res.syncedCount ?? 0} changes synchronized with cloud.`);
       loadData();
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Cloud synchronization failed.' });
+      toast.error(err.message || 'Cloud synchronization failed.');
     } finally {
       setIsSyncing(false);
     }
@@ -143,14 +136,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   const handleCloudBackup = async () => {
     try {
       setIsBackingUp(true);
-      setFeedback(null);
       const res = await syncApi.requestCloudBackup();
-      setFeedback({
-        type: 'success',
-        message: res.message || 'Cloud backup verified and completed!',
-      });
+      toast.success(res.message || 'Cloud backup verified and completed!');
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Cloud backup failed.' });
+      toast.error(err.message || 'Cloud backup failed.');
     } finally {
       setIsBackingUp(false);
     }
@@ -158,14 +147,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
 
   const handleCloudLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoginError(null);
 
     if (!loginEmail.trim()) {
-      setLoginError('Email is required.');
+      toast.error('Email is required.');
       return;
     }
     if (!loginPassword) {
-      setLoginError('Password is required.');
+      toast.error('Password is required.');
       return;
     }
 
@@ -176,10 +164,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
         password: loginPassword,
       });
       setShowLoginModal(false);
-      setFeedback({ type: 'success', message: 'Connected to MongoDB Atlas cloud account successfully!' });
+      toast.success('Connected to MongoDB Atlas cloud account successfully!');
       loadData();
     } catch (err: any) {
-      setLoginError(err.message || 'Authentication failed');
+      toast.error(err.message || 'Authentication failed');
     }
   };
 
@@ -197,23 +185,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
           </p>
         </div>
       </div>
-
-      {feedback && (
-        <div
-          className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
-          }`}
-        >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
 
       {/* Cloud Synchronization & MongoDB Atlas Status (Full Width Banner) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -542,12 +513,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
                 &times;
               </button>
             </div>
-
-            {loginError && (
-              <div className="mb-4 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
-                {loginError}
-              </div>
-            )}
 
             <form onSubmit={handleCloudLoginSubmit} className="space-y-3.5 text-xs">
               <div>

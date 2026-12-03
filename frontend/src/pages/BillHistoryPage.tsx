@@ -21,10 +21,11 @@ import { Invoice } from '../types';
 import { PrintInvoiceModal } from '../components/PrintInvoiceModal';
 import { invoiceApi } from '../api/invoiceApi';
 import { formatLocalYMD } from '../api/reportApi';
-import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
+import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../components/common';
 // import { whatsappApi } from '../api/whatsappApi';
 
 export const BillHistoryPage: React.FC = () => {
+  const toast = useToast();
   const [todayStr] = useState(() => formatLocalYMD(new Date()));
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,9 +71,6 @@ export const BillHistoryPage: React.FC = () => {
   const [cancellationReason, setCancellationReason] = useState('');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
-  // Feedback banner
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
-
   const fetchInvoices = useCallback(async () => {
     try {
       setLoading(true);
@@ -112,17 +110,16 @@ export const BillHistoryPage: React.FC = () => {
 
   const handleCancelInvoice = async (invoiceId: string, reason: string) => {
     if (!reason || !reason.trim()) {
-      alert('Please provide a valid cancellation reason.');
+      toast.error('Please provide a valid cancellation reason.');
       return;
     }
     try {
       await invoiceApi.cancelInvoice(invoiceId, reason.trim());
-      setActionMessage('Invoice cancelled successfully. Sold stock has been restored to inventory.');
-      setTimeout(() => setActionMessage(null), 5000);
+      toast.success('Invoice cancelled successfully. Sold stock has been restored to inventory.');
       await fetchInvoices();
       setView('LIST');
     } catch (err: any) {
-      alert(err.message || 'Failed to cancel invoice');
+      toast.error(err.message || 'Failed to cancel invoice');
     }
   };
 
@@ -391,14 +388,6 @@ export const BillHistoryPage: React.FC = () => {
   // -------------------------------------------------------------
   return (
     <div className="space-y-5 pb-12">
-      {/* Toast */}
-      {actionMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between shadow-xs">
-          <span>{actionMessage}</span>
-          <button onClick={() => setActionMessage(null)} className="text-slate-400 hover:text-slate-600">✕</button>
-        </div>
-      )}
-
       {/* Search and Filters Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Search */}

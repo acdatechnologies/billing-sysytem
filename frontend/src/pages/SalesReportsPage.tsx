@@ -27,8 +27,10 @@ import {
   DailySalesItem,
 } from '../types';
 import { reportApi, formatLocalYMD } from '../api/reportApi';
+import { useToast } from '../components/common';
 
 export const SalesReportsPage: React.FC = () => {
+  const toast = useToast();
   const [selectedPeriod, setSelectedPeriod] = useState<ReportFilter['period']>('THIS_YEAR');
   const [customStartDate, setCustomStartDate] = useState<string>(() =>
     formatLocalYMD(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -39,7 +41,6 @@ export const SalesReportsPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [report, setReport] = useState<SalesReportSummary | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
-  const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const fetchReport = async () => {
     setLoading(true);
@@ -53,7 +54,7 @@ export const SalesReportsPage: React.FC = () => {
       setReport(data);
     } catch (err: any) {
       console.error('Failed to load report:', err);
-      setStatusMessage({ text: 'Failed to load report data: ' + err.message, type: 'error' });
+      toast.error('Failed to load report data: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export const SalesReportsPage: React.FC = () => {
 
   const handleApplyCustomDate = () => {
     if (customStartDate && customEndDate && new Date(customStartDate) > new Date(customEndDate)) {
-      setStatusMessage({ text: 'Start date cannot be after End date.', type: 'error' });
+      toast.error('Start date cannot be after End date.');
       return;
     }
     if (selectedPeriod === 'CUSTOM') {
@@ -77,7 +78,6 @@ export const SalesReportsPage: React.FC = () => {
 
   const handleExportCSV = async (type: 'INVOICES' | 'GSTR1') => {
     setExporting(true);
-    setStatusMessage(null);
     try {
       const filter: ReportFilter = {
         period: selectedPeriod,
@@ -86,19 +86,15 @@ export const SalesReportsPage: React.FC = () => {
       };
       const result = await reportApi.exportSalesReportCSV({ type, filter });
       if (result.success) {
-        setStatusMessage({
-          text: `${type === 'GSTR1' ? 'GSTR-1 Tax Summary' : 'Sales Invoices'} exported: ${result.filename}`,
-          type: 'success',
-        });
+        toast.success(`${type === 'GSTR1' ? 'GSTR-1 Tax Summary' : 'Sales Invoices'} exported: ${result.filename}`);
       } else if (!result.canceled) {
-        setStatusMessage({ text: result.message || 'Export failed.', type: 'error' });
+        toast.error(result.message || 'Export failed.');
       }
     } catch (err: any) {
       console.error('CSV Export error:', err);
-      setStatusMessage({ text: 'Export error: ' + err.message, type: 'error' });
+      toast.error('Export error: ' + err.message);
     } finally {
       setExporting(false);
-      setTimeout(() => setStatusMessage(null), 7000);
     }
   };
 
@@ -163,32 +159,6 @@ export const SalesReportsPage: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Status Notification Toast */}
-      {statusMessage && (
-        <div
-          className={`flex items-center justify-between p-3.5 rounded-xl text-xs font-medium border shadow-xs transition-all ${
-            statusMessage.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-red-50 text-red-800 border-red-200'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {statusMessage.type === 'success' ? (
-              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-            )}
-            <span>{statusMessage.text}</span>
-          </div>
-          <button
-            onClick={() => setStatusMessage(null)}
-            className="text-slate-400 hover:text-slate-600 ml-4 font-bold"
-          >
-            ✕
-          </button>
-        </div>
-      )}
 
       {/* Date Range Selector Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">

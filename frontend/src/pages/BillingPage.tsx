@@ -31,6 +31,7 @@ import { customerApi } from '../api/customerApi';
 import { validateInvoice, validateMobile } from '../utils/validators';
 import { playScanSound } from '../utils/barcodeUtils';
 import { formatLocalYMD } from '../api/reportApi';
+import { useToast } from '../components/common';
 
 interface CartLineItem {
   product: Product;
@@ -43,6 +44,7 @@ interface CartLineItem {
 }
 
 export const BillingPage: React.FC = () => {
+  const toast = useToast();
   // Invoice header
   const [invoiceNumber, setInvoiceNumber] = useState<string>(() => {
     const cached = localStorage.getItem('vnd_last_known_invoice_number');
@@ -81,7 +83,6 @@ export const BillingPage: React.FC = () => {
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [scanSoundEnabled, setScanSoundEnabled] = useState<boolean>(() => {
     return localStorage.getItem('vnd_scan_sound') !== 'false';
   });
@@ -623,25 +624,22 @@ export const BillingPage: React.FC = () => {
     setInvoiceDiscountPercent(0);
     setInvoiceDiscountAmount(0);
     setNotes('');
-    setErrorMessage(null);
   };
 
   // Submit Invoice (Always Paid in Full)
   const handleFinalizeInvoice = async () => {
-    setErrorMessage(null);
-
     const trimmedMobile = customerMobile.trim();
     const trimmedName = customerName.trim();
 
     if (matchedCustomer && trimmedName && trimmedName.toLowerCase() !== matchedCustomer.name.trim().toLowerCase()) {
-      setErrorMessage(
+      toast.error(
         `Mobile number ${trimmedMobile} is already registered to "${matchedCustomer.name}". Different name ("${trimmedName}") is not allowed.`
       );
       return;
     }
 
     if (trimmedMobile.length === 10 && !matchedCustomer && (!trimmedName || trimmedName.toLowerCase() === 'walk-in customer')) {
-      setErrorMessage('Please enter the Customer Name for this mobile number.');
+      toast.error('Please enter the Customer Name for this mobile number.');
       return;
     }
 
@@ -663,7 +661,7 @@ export const BillingPage: React.FC = () => {
     });
 
     if (!validation.isValid) {
-      setErrorMessage(Object.values(validation.errors)[0]);
+      toast.error(Object.values(validation.errors)[0]);
       return;
     }
 
@@ -703,7 +701,7 @@ export const BillingPage: React.FC = () => {
               trimmedName.toLowerCase() !== 'walk-in customer' &&
               trimmedName.toLowerCase() !== existing.name.trim().toLowerCase()
             ) {
-              setErrorMessage(
+              toast.error(
                 `Mobile number ${trimmedMobile} is already registered to "${existing.name}". Cannot bill under "${trimmedName}".`
               );
               setIsSubmitting(false);
@@ -784,8 +782,9 @@ export const BillingPage: React.FC = () => {
       setInvoiceDiscountAmount(0);
       setNotes('');
       fetchInitialData();
+      toast.success(`Invoice ${createdInvoice?.invoice_number || ''} saved!`);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save invoice.');
+      toast.error(err.message || 'Failed to save invoice.');
     } finally {
       setIsSubmitting(false);
     }
@@ -1249,13 +1248,6 @@ export const BillingPage: React.FC = () => {
 
         {/* Right Column: Billing Summary & Payment Processing */}
         <div className="space-y-4">
-          {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
           {/* Financial Calculation Breakdown Card */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 text-xs">
             <h4 className="font-bold text-slate-800 border-b border-slate-200 pb-2">
