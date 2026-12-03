@@ -30,6 +30,7 @@ import { productApi } from '../api/productApi';
 import { customerApi } from '../api/customerApi';
 import { validateInvoice, validateMobile } from '../utils/validators';
 import { playScanSound } from '../utils/barcodeUtils';
+import { formatLocalYMD } from '../api/reportApi';
 
 interface CartLineItem {
   product: Product;
@@ -44,9 +45,11 @@ interface CartLineItem {
 export const BillingPage: React.FC = () => {
   // Invoice header
   const [invoiceNumber, setInvoiceNumber] = useState<string>(() => {
-    return localStorage.getItem('vnd_last_known_invoice_number') || 'VND-1004';
+    const cached = localStorage.getItem('vnd_last_known_invoice_number');
+    if (cached && !/^(VND-1004|INV-1001)$/i.test(cached)) return cached;
+    return 'INV-01';
   });
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [invoiceDate] = useState(() => formatLocalYMD(new Date()));
   const [isInterstate, setIsInterstate] = useState(false);
 
   // Customer state
@@ -659,6 +662,17 @@ export const BillingPage: React.FC = () => {
       setSavedInvoice(createdInvoice);
       setIsInvoiceModalOpen(true);
 
+      // Update local cache & UI immediately from saved invoice number
+      if (createdInvoice?.invoice_number) {
+        const m = String(createdInvoice.invoice_number).trim().match(/(\d+)$/);
+        if (m) {
+          const prefix = createdInvoice.invoice_number.slice(0, m.index);
+          const nextNum = `${prefix}${String(parseInt(m[1], 10) + 1).padStart(2, '0')}`;
+          localStorage.setItem('vnd_last_known_invoice_number', nextNum);
+          setInvoiceNumber(nextNum);
+        }
+      }
+
       // Reset form for next billing and fetch next invoice number
       setCart([]);
       setCustomerName('');
@@ -696,7 +710,7 @@ export const BillingPage: React.FC = () => {
           <div>
             <div className="text-[10px] text-slate-400 font-semibold uppercase">Invoice Number</div>
             <div className="font-mono font-bold text-slate-800 text-sm">
-              {!invoiceNumber || invoiceNumber === 'Loading...' ? (localStorage.getItem('vnd_last_known_invoice_number') || 'VND-1004') : invoiceNumber}
+              {!invoiceNumber || invoiceNumber === 'Loading...' ? (localStorage.getItem('vnd_last_known_invoice_number') || 'INV-01') : invoiceNumber}
             </div>
             <div className="text-[10px] text-slate-500">{invoiceDate}</div>
           </div>

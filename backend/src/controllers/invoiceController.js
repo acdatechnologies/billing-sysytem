@@ -83,8 +83,8 @@ export async function getNextInvoiceNumber(req, res, next) {
     const businessId = req.businessId || 'default';
     const invoices = await Invoice.find({ businessId }, { invoiceNumber: 1 });
 
-    let maxSeq = 1000;
-    let prefix = 'VND-';
+    let maxSeq = 0;
+    let prefix = 'INV-';
 
     for (const inv of invoices) {
       if (!inv.invoiceNumber) continue;
@@ -104,7 +104,7 @@ export async function getNextInvoiceNumber(req, res, next) {
     }
 
     const nextSeq = maxSeq + 1;
-    const nextNumber = `${prefix}${nextSeq}`;
+    const nextNumber = `${prefix}${String(nextSeq).padStart(2, '0')}`;
     res.json({ success: true, nextNumber });
   } catch (err) {
     next(err);
@@ -173,15 +173,19 @@ export async function createInvoice(req, res, next) {
     if (!invoiceNumber) {
       const invoices = await Invoice.find({ businessId }, { invoiceNumber: 1 });
       let maxSeq = 0;
+      let prefix = 'INV-';
       for (const inv of invoices) {
         if (!inv.invoiceNumber) continue;
-        const match = inv.invoiceNumber.trim().match(/INV-(?:.*-)?0*(\d+)$/i);
+        const str = String(inv.invoiceNumber).trim();
+        const match = str.match(/(\d+)$/);
         if (match) {
           const num = parseInt(match[1], 10);
           if (!isNaN(num) && num > maxSeq) maxSeq = num;
         }
+        if (str.startsWith('INV-')) prefix = 'INV-';
+        else if (str.startsWith('VND-')) prefix = 'VND-';
       }
-      invoiceNumber = `INV-${String(maxSeq + 1).padStart(2, '0')}`;
+      invoiceNumber = `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
     }
 
     const normalizedItems = Array.isArray(data.items) ? data.items.map(normalizeInvoiceItem) : [];

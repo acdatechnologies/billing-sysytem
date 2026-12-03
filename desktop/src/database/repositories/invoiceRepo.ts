@@ -57,8 +57,8 @@ export interface InvoiceFilter {
 }
 
 export function getNextInvoiceNumber(db: Database.Database, businessId = 'biz_default_001'): string {
-  let prefix = 'VND-';
-  let minCounter = 1001;
+  let prefix = 'INV-';
+  let minCounter = 1;
 
   try {
     const settings = db.prepare('SELECT invoice_prefix, invoice_counter FROM business_settings WHERE business_id = ?').get(businessId) as any;
@@ -72,14 +72,19 @@ export function getNextInvoiceNumber(db: Database.Database, businessId = 'biz_de
     console.error('[invoiceRepo] Error reading business_settings:', err);
   }
 
-  let maxSeq = minCounter - 1;
+  let maxSeq = 0;
+  let hasInvoices = false;
 
   try {
     const invoices = db.prepare('SELECT invoice_number FROM invoices WHERE business_id = ?').all(businessId) as any[];
     for (const inv of invoices) {
       if (!inv.invoice_number) continue;
-      // Match any trailing digits (e.g. VND-1001, INV-01, 1002)
-      const match = String(inv.invoice_number).trim().match(/(\d+)$/);
+      hasInvoices = true;
+      const str = String(inv.invoice_number).trim();
+      if (str.startsWith('INV-')) prefix = 'INV-';
+      else if (str.startsWith('VND-')) prefix = 'VND-';
+      // Match any trailing digits (e.g. VND-1001, INV-01, INV-10)
+      const match = str.match(/(\d+)$/);
       if (match) {
         const num = parseInt(match[1], 10);
         if (!isNaN(num) && num > maxSeq) {
@@ -91,8 +96,12 @@ export function getNextInvoiceNumber(db: Database.Database, businessId = 'biz_de
     console.error('[invoiceRepo] Error scanning invoices for sequence:', err);
   }
 
+  if (!hasInvoices && minCounter > 1) {
+    maxSeq = minCounter - 1;
+  }
+
   const nextSeq = maxSeq + 1;
-  return `${prefix}${nextSeq}`;
+  return `${prefix}${String(nextSeq).padStart(2, '0')}`;
 }
 
 export function createInvoice(
