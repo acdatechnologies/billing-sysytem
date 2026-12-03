@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, FolderPlus, AlertCircle } from 'lucide-react';
+import { X, Save, FolderPlus, AlertCircle, Sparkles } from 'lucide-react';
 import { Product, ProductInput, ProductCategory } from '../types';
 import { productApi } from '../api/productApi';
 import { validateProduct } from '../utils/validators';
+import { generateUniqueBarcode } from '../utils/barcodeUtils';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -283,9 +284,18 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           {/* Row 2: Barcode & Category */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Barcode / EAN <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-slate-700">
+                  Barcode / EAN <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, barcode: generateUniqueBarcode() })}
+                  className="text-[11px] text-red-600 hover:text-red-800 font-bold flex items-center gap-1"
+                >
+                  <Sparkles className="w-3 h-3" /> Auto-Generate
+                </button>
+              </div>
               <input
                 type="text"
                 placeholder="Scan or enter barcode"

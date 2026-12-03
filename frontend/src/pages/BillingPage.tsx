@@ -15,6 +15,8 @@ import {
   AlertCircle,
   RotateCcw,
   Printer,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Product, Invoice } from '../types';
 import {
@@ -27,6 +29,7 @@ import { invoiceApi } from '../api/invoiceApi';
 import { productApi } from '../api/productApi';
 import { customerApi } from '../api/customerApi';
 import { validateInvoice, validateMobile } from '../utils/validators';
+import { playScanSound } from '../utils/barcodeUtils';
 
 interface CartLineItem {
   product: Product;
@@ -76,6 +79,15 @@ export const BillingPage: React.FC = () => {
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [scanSoundEnabled, setScanSoundEnabled] = useState<boolean>(() => {
+    return localStorage.getItem('vnd_scan_sound') !== 'false';
+  });
+  const [scanFeedback, setScanFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    subtext?: string;
+  } | null>(null);
+  const scanFeedbackTimerRef = useRef<number | null>(null);
 
   // Saved Invoice Modal
   const [savedInvoice, setSavedInvoice] = useState<Invoice | null>(null);
@@ -167,7 +179,7 @@ export const BillingPage: React.FC = () => {
   }, [searchQuery, products]);
 
   // Add Product to Cart
-  const addToCart = (product: Product) => {
+  const addToCart = useCallback((product: Product) => {
     setCart((prev) => {
       const existingIndex = prev.findIndex((item) => item.product.id === product.id);
       if (existingIndex >= 0) {
@@ -202,24 +214,204 @@ export const BillingPage: React.FC = () => {
     setSearchResults([]);
     setIsSearching(false);
     searchInputRef.current?.focus();
+  }, [isInterstate]);
+
+  const showScanToast = useCallback(
+    (feedback: { type: 'success' | 'error'; message: string; subtext?: string }) => {
+      setScanFeedback(feedback);
+      if (scanFeedbackTimerRef.current) {
+        window.clearTimeout(scanFeedbackTimerRef.current);
+      }
+      scanFeedbackTimerRef.current = window.setTimeout(() => {
+        setScanFeedback(null);
+      }, 3500);
+    },
+    []
+  );
+
+  const toggleScanSound = () => {
+    setScanSoundEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem('vnd_scan_sound', String(next));
+      return next;
+    });
   };
 
-  // Handle barcode / Enter key press in search bar
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const q = searchQuery.trim().toLowerCase();
-      // Look for exact barcode or code match first
+  // Look up exact barcode or product code and add to cart with beep & toast feedback
+  const handleBarcodeScan = useCallback(
+    (rawCode: string, fallbackProduct?: Product): boolean => {
+      const cleaned = rawCode.trim();
+      if (!cleaned) return false;
+      const q = cleaned.toLowerCase();
+
       const exactMatch = products.find(
         (p) =>
           (p.barcode && p.barcode.toLowerCase() === q) ||
           p.code.toLowerCase() === q
       );
 
-      if (exactMatch) {
-        addToCart(exactMatch);
-      } else if (searchResults.length > 0) {
-        addToCart(searchResults[0]);
+      const matched = exactMatch || fallbackProduct;
+      if (matched) {
+        addToCart(matched);
+        if (scanSoundEnabled) playScanSound('success');
+        const details = [
+          matched.size ? `Size: ${matched.size}` : '',
+          matched.color || '',
+          `₹${matched.selling_price.toFixed(2)}`,
+          matched.current_stock <= 0 ? 'Out of Stock!' : '',
+        ]
+          .filter(Boolean)
+          .join(' • ');
+        showScanToast({
+          type: 'success',
+          message: `Scanned: ${matched.name}`,
+          subtext: details,
+        });
+        return true;
+      }
+
+      if (scanSoundEnabled) playScanSound('error');
+      showScanToast({
+        type: 'error',
+        message: `Barcode "${cleaned}" not found in Products!`,
+        subtext: 'Verify the barcode in Products page or generate a new sticker.',
+      });
+      return false;
+    },
+    [products, addToCart, scanSoundEnabled, showScanToast]
+  );
+
+  // Auto-focus barcode input on mount
+  useEffect(() => {
+    searchInputRef.current?.focus();
+    return () => {
+      if (scanFeedbackTimerRef.current) {
+        window.clearTimeout(scanFeedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Global hardware barcode scanner listener (works even if search box is not focused)
+  useEffect(() => {
+    let buffer = '';
+    let lastKeyTime = 0;
+    let rapidCount = 0;
+    let activeFieldPreBurstValue: string | null = null;
+    let activeFieldRef: HTMLInputElement | HTMLTextAreaElement | null = null;
+
+    const resetBuffer = () => {
+      buffer = '';
+      rapidCount = 0;
+      activeFieldPreBurstValue = null;
+      activeFieldRef = null;
+    };
+
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (isInvoiceModalOpen || isSubmitting) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const isSearchBox = target === searchInputRef.current;
+      if (isSearchBox) return; // Handled directly by handleSearchKeyDown
+
+      const now = Date.now();
+      const delta = now - lastKeyTime;
+      lastKeyTime = now;
+
+      const isInputElement =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+      const isActionElement =
+        target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement;
+
+      if (e.key === 'Enter') {
+        if (
+          !isInputElement &&
+          buffer.length >= 2 &&
+          (!isActionElement || rapidCount >= 3)
+        ) {
+          e.preventDefault();
+          handleBarcodeScan(buffer);
+          searchInputRef.current?.focus();
+        } else if (
+          isInputElement &&
+          !(target instanceof HTMLSelectElement) &&
+          rapidCount >= 3 &&
+          buffer.length >= 4
+        ) {
+          // Hardware scanner fired rapidly while cashier was inside another input
+          const q = buffer.trim().toLowerCase();
+          const matched = products.find(
+            (p) =>
+              (p.barcode && p.barcode.toLowerCase() === q) ||
+              p.code.toLowerCase() === q
+          );
+          if (matched) {
+            e.preventDefault();
+            if (
+              activeFieldRef &&
+              activeFieldRef === target &&
+              activeFieldPreBurstValue !== null
+            ) {
+              const proto =
+                activeFieldRef instanceof HTMLTextAreaElement
+                  ? HTMLTextAreaElement.prototype
+                  : HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+              setter?.call(activeFieldRef, activeFieldPreBurstValue);
+              activeFieldRef.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            handleBarcodeScan(buffer, matched);
+            searchInputRef.current?.focus();
+          }
+        }
+        resetBuffer();
+        return;
+      }
+
+      if (e.key.length === 1) {
+        const timeoutThreshold = !isInputElement && !isActionElement ? 600 : 80;
+        if (delta > timeoutThreshold || buffer === '') {
+          // Start of a new potential scan sequence
+          buffer = e.key;
+          rapidCount = 0;
+          if (
+            target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement
+          ) {
+            activeFieldRef = target;
+            activeFieldPreBurstValue = target.value;
+          } else {
+            activeFieldRef = null;
+            activeFieldPreBurstValue = null;
+          }
+        } else {
+          buffer += e.key;
+          if (delta <= 55) {
+            rapidCount += 1;
+          }
+        }
+      } else if (e.key === 'Escape') {
+        resetBuffer();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [handleBarcodeScan, isInvoiceModalOpen, isSubmitting, products]);
+
+  // Handle barcode / Enter key press in search bar
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!searchQuery.trim()) return;
+      const handled = handleBarcodeScan(searchQuery, searchResults[0]);
+      if (handled) {
+        setSearchQuery('');
+        setSearchResults([]);
+        setIsSearching(false);
       }
     }
   };
@@ -676,19 +868,64 @@ export const BillingPage: React.FC = () => {
         {/* Left Column: Product Search & Cart Line Items Table */}
         <div className="lg:col-span-2 space-y-4">
           {/* Barcode & Product Search Input */}
-          <div className="relative bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+          <div className="relative bg-white p-3 rounded-xl border border-slate-200 shadow-xs space-y-2">
             <div className="flex items-center gap-2">
               <QrCode className="w-5 h-5 text-red-600 flex-shrink-0" />
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Scan barcode or search product by name, code... (Press Enter to add)"
+                placeholder="Scan barcode anywhere or search by name, size, color, code... (Enter)"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 text-slate-800"
               />
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Scanner Ready
+              </span>
+              <button
+                type="button"
+                onClick={toggleScanSound}
+                title={scanSoundEnabled ? 'Mute Scan Beep' : 'Enable Scan Beep'}
+                className={`p-2 rounded-lg border transition-colors shrink-0 ${
+                  scanSoundEnabled
+                    ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    : 'bg-slate-100 border-slate-200 text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                {scanSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
             </div>
+
+            {scanFeedback && (
+              <div
+                className={`px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 animate-in fade-in duration-150 ${
+                  scanFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {scanFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                  )}
+                  <span className="font-bold">{scanFeedback.message}</span>
+                  {scanFeedback.subtext && (
+                    <span className="text-[11px] opacity-85 hidden sm:inline">• {scanFeedback.subtext}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScanFeedback(null)}
+                  className="text-[10px] font-semibold underline opacity-75 hover:opacity-100"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
 
             {/* Instant Search Dropdown Results */}
             {isSearching && searchResults.length > 0 && (
