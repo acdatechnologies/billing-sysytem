@@ -20,10 +20,12 @@ import {
 import { Invoice } from '../types';
 import { PrintInvoiceModal } from '../components/PrintInvoiceModal';
 import { invoiceApi } from '../api/invoiceApi';
+import { formatLocalYMD } from '../api/reportApi';
 import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
 // import { whatsappApi } from '../api/whatsappApi';
 
 export const BillHistoryPage: React.FC = () => {
+  const [todayStr] = useState(() => formatLocalYMD(new Date()));
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -35,7 +37,7 @@ export const BillHistoryPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'CANCELLED'>('ALL');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'UNPAID'>('ALL');
 
-  // Pagination & Date Range Filter Hook
+  // Pagination & Date Range Filter Hook (defaults to Today's date)
   const {
     currentPage,
     setCurrentPage,
@@ -53,6 +55,8 @@ export const BillHistoryPage: React.FC = () => {
     items: invoices,
     initialPageSize: 10,
     dateField: 'invoice_date',
+    initialStartDate: todayStr,
+    initialEndDate: todayStr,
   });
 
   // Reset to page 1 when search or dropdown filters change

@@ -4,17 +4,21 @@ export interface UseTablePaginationOptions<T> {
   items: T[];
   initialPageSize?: number;
   dateField?: keyof T | ((item: T) => string | undefined | null);
+  initialStartDate?: string;
+  initialEndDate?: string;
 }
 
 export function useTablePagination<T>({
   items,
   initialPageSize = 10,
   dateField = 'created_at' as keyof T,
+  initialStartDate = '',
+  initialEndDate = '',
 }: UseTablePaginationOptions<T>) {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(initialPageSize);
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>(initialStartDate);
+  const [endDate, setEndDate] = useState<string>(initialEndDate);
 
   // 1. Date Range Filter
   const dateFilteredItems = useMemo(() => {

@@ -55,7 +55,11 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   const formatDisplay = () => {
     if (!startDate && !endDate) return 'All Dates';
     if (startDate && endDate) {
-      if (startDate === endDate) return startDate;
+      if (startDate === endDate) {
+        const todayStr = formatDate(new Date());
+        if (startDate === todayStr) return `Today (${startDate})`;
+        return startDate;
+      }
       return `${startDate} → ${endDate}`;
     }
     if (startDate) return `From ${startDate}`;
