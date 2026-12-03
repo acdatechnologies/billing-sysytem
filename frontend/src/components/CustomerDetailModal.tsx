@@ -7,10 +7,10 @@ import {
   MapPin,
   Calendar,
   Receipt,
-  MessageCircle,
+  // MessageCircle,
   IndianRupee,
-  ShieldCheck,
-  ShieldAlert,
+  // ShieldCheck,
+  // ShieldAlert,
   ArrowRight,
   Eye,
 } from 'lucide-react';
@@ -21,7 +21,7 @@ interface CustomerDetailModalProps {
   onClose: () => void;
   customer: Customer | null;
   onViewInvoice: (invoiceId: string) => void;
-  onSendWhatsApp: (customer: Customer) => void;
+  onSendWhatsApp?: (customer: Customer) => void;
 }
 
 export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
@@ -29,7 +29,6 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
   onClose,
   customer,
   onViewInvoice,
-  onSendWhatsApp,
 }) => {
   if (!isOpen || !customer) return null;
 
@@ -57,13 +56,15 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Hidden: WhatsApp Button
             <button
-              onClick={() => onSendWhatsApp(customer)}
+              onClick={() => onSendWhatsApp?.(customer)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp</span>
             </button>
+            */}
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
@@ -122,6 +123,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
               <span className="font-medium text-slate-800">{customer.address || '—'}</span>
             </div>
 
+            {/* Hidden: WhatsApp Marketing Consent
             <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
               <span className="text-slate-500">Marketing Consent:</span>
               {customer.whatsapp_consent === 1 ? (
@@ -134,6 +136,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
                 </span>
               )}
             </div>
+            */}
           </div>
 
           {/* Past Invoices History Table */}

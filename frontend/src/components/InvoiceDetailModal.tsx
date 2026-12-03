@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { X, Printer, Download, Share2, AlertTriangle, CheckCircle, Ban, MessageCircle } from 'lucide-react';
+import { X, Printer, Download, Share2, AlertTriangle, CheckCircle, Ban } from 'lucide-react';
 import { Invoice } from '../types';
 import { PrintInvoiceModal } from './PrintInvoiceModal';
-import { whatsappApi } from '../api/whatsappApi';
+// import { whatsappApi } from '../api/whatsappApi';
 
 interface InvoiceDetailModalProps {
   isOpen: boolean;
@@ -37,6 +37,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
     setIsPrintModalOpen(true);
   };
 
+  /* Hidden: WhatsApp Share
   const handleShareWhatsApp = async () => {
     if (!invoice.customer_mobile) {
       alert('This invoice does not have a customer mobile number.');
@@ -56,6 +57,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
       alert(err.message || 'Failed to open WhatsApp');
     }
   };
+  */
 
   const handleConfirmCancel = () => {
     if (onCancelInvoice) {
@@ -95,6 +97,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                 <span>Print Invoice</span>
               </button>
 
+              {/* Hidden: WhatsApp Share Button
               {invoice.customer_mobile && (
                 <button
                   onClick={handleShareWhatsApp}
@@ -104,6 +107,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                   <span>WhatsApp</span>
                 </button>
               )}
+              */}
 
               {!isCancelled && onCancelInvoice && (
                 <button

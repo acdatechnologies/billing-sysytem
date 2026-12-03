@@ -15,12 +15,12 @@ import {
   ChevronRight,
   ArrowLeft,
   Share2,
-  MessageCircle,
+  // MessageCircle,
 } from 'lucide-react';
 import { Invoice } from '../types';
 import { PrintInvoiceModal } from '../components/PrintInvoiceModal';
 import { invoiceApi } from '../api/invoiceApi';
-import { whatsappApi } from '../api/whatsappApi';
+// import { whatsappApi } from '../api/whatsappApi';
 
 export const BillHistoryPage: React.FC = () => {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -94,6 +94,7 @@ export const BillHistoryPage: React.FC = () => {
     }
   };
 
+  /* Hidden: WhatsApp Share
   const handleShareWhatsApp = async (inv: Invoice) => {
     if (!inv.customer_mobile) {
       alert('This invoice does not have a customer mobile number.');
@@ -113,6 +114,7 @@ export const BillHistoryPage: React.FC = () => {
       alert(err.message || 'Failed to open WhatsApp');
     }
   };
+  */
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -147,6 +149,7 @@ export const BillHistoryPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Hidden: Share WhatsApp
             <button
               onClick={() => handleShareWhatsApp(selectedInvoice)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
@@ -154,6 +157,7 @@ export const BillHistoryPage: React.FC = () => {
               <MessageCircle className="w-3.5 h-3.5" />
               Share WhatsApp
             </button>
+            */}
 
             <button
               onClick={() => setIsPrintModalOpen(true)}

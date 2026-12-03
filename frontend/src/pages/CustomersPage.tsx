@@ -6,9 +6,9 @@ import {
   Phone,
   Mail,
   Receipt,
-  MessageCircle,
-  ShieldCheck,
-  ShieldAlert,
+  // MessageCircle,
+  // ShieldCheck,
+  // ShieldAlert,
   Edit2,
   Trash2,
   RefreshCw,
@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { Customer, CustomerInput } from '../types';
 import { customerApi } from '../api/customerApi';
-import { whatsappApi } from '../api/whatsappApi';
+// import { whatsappApi } from '../api/whatsappApi';
 import { validateCustomer } from '../utils/validators';
 import { Pagination, DateRangeFilter, useTablePagination } from '../components/common';
 
@@ -39,7 +39,7 @@ export const CustomersPage: React.FC = () => {
 
   // Filters
   const [search, setSearch] = useState('');
-  const [consentOnly, setConsentOnly] = useState(false);
+  // const [consentOnly, setConsentOnly] = useState(false);
   const [repeatOnly, setRepeatOnly] = useState(false);
 
   // Pagination & Date Filter Hook
@@ -65,7 +65,7 @@ export const CustomersPage: React.FC = () => {
   // Reset page when search or toggles change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, consentOnly, repeatOnly, setCurrentPage]);
+  }, [search, repeatOnly, setCurrentPage]);
 
   // Form State
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
@@ -100,7 +100,7 @@ export const CustomersPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, consentOnly, repeatOnly]);
+  }, [search, repeatOnly]);
 
   useEffect(() => {
     fetchCustomers();
@@ -185,6 +185,7 @@ export const CustomersPage: React.FC = () => {
     }
   };
 
+  /* Hidden: WhatsApp sharing
   const handleSendWhatsApp = async (c: Customer) => {
     const defaultMsg = `Hello ${c.name},\n\nThank you for shopping with VND Tech Enterprises.\n\nWe value your partnership and look forward to serving you again!\n\nVND Tech Enterprises\nContact: 88255 08237`;
     try {
@@ -197,6 +198,7 @@ export const CustomersPage: React.FC = () => {
       alert(err.message || 'Failed to open WhatsApp');
     }
   };
+  */
 
   const handleDeleteCustomer = async () => {
     if (!deleteConfirmCust) return;
@@ -223,7 +225,7 @@ export const CustomersPage: React.FC = () => {
 
   // KPI Calculations
   const totalCustomers = customers.length;
-  const optedInCount = customers.filter((c) => c.whatsapp_consent === 1).length;
+  // const optedInCount = customers.filter((c) => c.whatsapp_consent === 1).length;
   const repeatShoppersCount = customers.filter((c) => c.total_bills >= 2).length;
   const totalPurchasesVolume = customers.reduce((sum, c) => sum + (c.total_purchases || 0), 0);
 
@@ -269,7 +271,7 @@ export const CustomersPage: React.FC = () => {
                 {customerToEdit ? `Edit Customer Details` : 'Customer Information'}
               </h2>
               <p className="text-xs text-slate-500">
-                Provide accurate mobile number for WhatsApp invoice delivery and automatic ledger tracking.
+                Provide accurate mobile number for customer ledger tracking and billing history.
               </p>
             </div>
           </div>
@@ -315,7 +317,7 @@ export const CustomersPage: React.FC = () => {
                     className="w-full text-xs pl-12 pr-3.5 py-2.5 rounded-lg border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                   />
                 </div>
-                <span className="text-[11px] text-slate-400 mt-1 block">Used for duplicate matching and WhatsApp PDF sharing</span>
+                <span className="text-[11px] text-slate-400 mt-1 block">Used for customer lookup and duplicate matching</span>
               </div>
 
               {/* Email Address */}
@@ -362,7 +364,7 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
 
-            {/* WhatsApp Consent Box */}
+            {/* Hidden: WhatsApp Consent Box
             <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50">
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
@@ -382,6 +384,7 @@ export const CustomersPage: React.FC = () => {
                 </div>
               </label>
             </div>
+            */}
 
             {/* Form Actions */}
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
@@ -458,6 +461,7 @@ export const CustomersPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl font-bold text-slate-900">{selectedCustomer.name}</h2>
+                  {/* Hidden: WhatsApp Consent Badge
                   {selectedCustomer.whatsapp_consent === 1 ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <ShieldCheck className="w-3 h-3" /> WhatsApp Opted In
@@ -467,6 +471,7 @@ export const CustomersPage: React.FC = () => {
                       No Consent
                     </span>
                   )}
+                  */}
                 </div>
                 <div className="flex items-center gap-4 text-xs text-slate-500 mt-1 flex-wrap">
                   <span className="flex items-center gap-1">
@@ -488,6 +493,7 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Hidden: Chat on WhatsApp button
             <button
               onClick={() => handleSendWhatsApp(selectedCustomer)}
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors w-fit"
@@ -495,6 +501,7 @@ export const CustomersPage: React.FC = () => {
               <MessageCircle className="w-4 h-4" />
               Chat on WhatsApp
             </button>
+            */}
           </div>
 
           {/* Stats Grid */}
@@ -602,7 +609,7 @@ export const CustomersPage: React.FC = () => {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[10px] text-slate-400 font-bold uppercase">Total Customers</span>
@@ -613,6 +620,7 @@ export const CustomersPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Hidden: WhatsApp Opted-In KPI Card
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[10px] text-slate-400 font-bold uppercase">WhatsApp Opted-In</span>
@@ -622,6 +630,7 @@ export const CustomersPage: React.FC = () => {
             <MessageCircle className="w-5 h-5" />
           </div>
         </div>
+        */}
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
@@ -660,6 +669,7 @@ export const CustomersPage: React.FC = () => {
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
+          {/* Hidden: WhatsApp Opt-In filter
           <button
             onClick={() => setConsentOnly(!consentOnly)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 ${
@@ -671,6 +681,7 @@ export const CustomersPage: React.FC = () => {
             <ShieldCheck className="w-3.5 h-3.5" />
             WhatsApp Opt-In
           </button>
+          */}
 
           <button
             onClick={() => setRepeatOnly(!repeatOnly)}
@@ -725,7 +736,7 @@ export const CustomersPage: React.FC = () => {
                   <th className="py-2.5 px-4">GSTIN</th>
                   <th className="py-2.5 px-4 text-center">Bills</th>
                   <th className="py-2.5 px-4 text-right">Total Purchases</th>
-                  <th className="py-2.5 px-4 text-center">WhatsApp</th>
+                  {/* <th className="py-2.5 px-4 text-center">WhatsApp</th> */}
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -755,6 +766,7 @@ export const CustomersPage: React.FC = () => {
                     <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800">
                       {formatCurrency(c.total_purchases)}
                     </td>
+                    {/* Hidden: WhatsApp Consent Cell
                     <td className="py-2.5 px-4 text-center">
                       {c.whatsapp_consent === 1 ? (
                         <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium border border-emerald-200">
@@ -766,6 +778,7 @@ export const CustomersPage: React.FC = () => {
                         </span>
                       )}
                     </td>
+                    */}
                     <td className="py-2.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -782,6 +795,7 @@ export const CustomersPage: React.FC = () => {
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
+                        {/* Hidden: Chat on WhatsApp action
                         <button
                           onClick={() => handleSendWhatsApp(c)}
                           className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded"
@@ -789,6 +803,7 @@ export const CustomersPage: React.FC = () => {
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                         </button>
+                        */}
                         <button
                           onClick={() => setDeleteConfirmCust(c)}
                           className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded"

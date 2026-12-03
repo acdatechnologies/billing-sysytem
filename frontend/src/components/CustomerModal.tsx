@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, User, Phone, Mail, MapPin, ShieldCheck, AlertCircle } from 'lucide-react';
+import { X, Save, User, Phone, Mail, MapPin, AlertCircle } from 'lucide-react';
 import { Customer, CustomerInput } from '../types';
 import { customerApi } from '../api/customerApi';
 import { validateCustomer } from '../utils/validators';
@@ -112,7 +112,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
                 {isEditing ? 'Edit Customer Details' : 'Register New Customer'}
               </h3>
               <p className="text-[11px] text-slate-500 font-medium">
-                Customer profile, contact numbers & WhatsApp consent
+                Customer profile, contact details & GST info
               </p>
             </div>
           </div>
@@ -167,7 +167,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
               {fieldErrors.mobile ? (
                 <p className="text-xs text-red-500 mt-1">{fieldErrors.mobile}</p>
               ) : (
-                <p className="text-[10px] text-slate-400 mt-0.5">Used for deduplication & WhatsApp</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Used for lookup & duplicate matching</p>
               )}
             </div>
           </div>
@@ -215,7 +215,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
             />
           </div>
 
-          {/* Row 4: WhatsApp Marketing Consent Checkbox (Section 10 Requirement) */}
+          {/* Hidden: WhatsApp Marketing Consent Checkbox
           <div className="p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-200 flex items-start gap-3">
             <input
               type="checkbox"
@@ -234,6 +234,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
               </p>
             </label>
           </div>
+          */}
 
           {/* Footer Actions */}
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
