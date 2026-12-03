@@ -71,7 +71,7 @@ export const ProductsPage: React.FC = () => {
   } = useTablePagination<Product>({
     items: products,
     initialPageSize: 10,
-    dateField: 'created_at',
+    dateField: (p) => p.created_at || (p as any).createdAt || (p as any).updatedAtLocal,
   });
 
   // Reset page when search or dropdown filters change
@@ -120,7 +120,7 @@ export const ProductsPage: React.FC = () => {
   const [deleteConfirmProduct, setDeleteConfirmProduct] = useState<Product | null>(null);
   const [barcodeLabelProduct, setBarcodeLabelProduct] = useState<Product | null>(null);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (isRetry = false) => {
     try {
       setLoading(true);
       const [prodList, catList] = await Promise.all([
@@ -140,8 +140,13 @@ export const ProductsPage: React.FC = () => {
       }
       setProducts(filtered);
       setCategories(catList || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('[ProductsPage] Error fetching products:', err);
+      if (!isRetry) {
+        setTimeout(() => fetchData(true), 1500);
+      } else {
+        toast.error(err?.message || 'Unable to load products. Make sure backend server is running.');
+      }
     } finally {
       setLoading(false);
     }
@@ -154,18 +159,49 @@ export const ProductsPage: React.FC = () => {
   // Open Add Product View
   const handleOpenAdd = async () => {
     setProductToEdit(null);
-    let nextCode = 'PRO01';
+    let activeCategories = categories;
+    let allExistingProducts = products;
+    let nextCode = '';
+
     try {
-      nextCode = await productApi.getNextProductCode();
+      const [fetchedCode, fetchedProds, fetchedCats] = await Promise.all([
+        productApi.getNextProductCode().catch(() => ''),
+        productApi.getProducts({ stockStatus: 'ALL' }).catch(() => products),
+        categories.length === 0 ? productApi.getCategories().catch(() => categories) : Promise.resolve(categories),
+      ]);
+
+      if (Array.isArray(fetchedProds) && fetchedProds.length > 0) {
+        allExistingProducts = fetchedProds;
+        if (products.length === 0) setProducts(fetchedProds);
+      }
+      if (Array.isArray(fetchedCats) && fetchedCats.length > 0) {
+        activeCategories = fetchedCats;
+        if (categories.length === 0) setCategories(fetchedCats);
+      }
+
+      // Guarantee nextCode is strictly higher than all existing PROxx codes
+      let maxNum = 0;
+      for (const p of allExistingProducts) {
+        const m = String(p.code || '').trim().match(/^PRO(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+      }
+      const computedFromList = `PRO${String(maxNum + 1).padStart(2, '0')}`;
+      const apiMatch = String(fetchedCode || '').trim().match(/^PRO(\d+)$/i);
+      const apiNum = apiMatch ? parseInt(apiMatch[1], 10) : 0;
+      nextCode = apiNum > maxNum ? fetchedCode : computedFromList;
     } catch (err) {
       console.error('[ProductsPage] Failed to get next product code:', err);
+      nextCode = 'PRO01';
     }
 
     setFormData({
       name: '',
-      code: nextCode,
-      barcode: generateUniqueBarcode(products.map((p) => p.barcode)),
-      category_id: categories.length > 0 ? categories[0].id : '',
+      code: nextCode || 'PRO01',
+      barcode: generateUniqueBarcode(allExistingProducts.map((p) => p.barcode)),
+      category_id: activeCategories.length > 0 ? activeCategories[0].id : '',
       unit: 'PCS',
       size: '',
       color: '',
@@ -247,9 +283,41 @@ export const ProductsPage: React.FC = () => {
     try {
       setIsSubmitting(true);
       const allProducts = await productApi.getProducts({ stockStatus: 'ALL' }).catch(() => products);
+
+      let resolvedCode = formData.code;
+      let resolvedBarcode = formData.barcode;
+      if (!productToEdit && Array.isArray(allProducts) && allProducts.length > 0) {
+        const codeExists = allProducts.some(
+          (p) => String(p.code || '').trim().toUpperCase() === String(resolvedCode || '').trim().toUpperCase()
+        );
+        if (codeExists) {
+          let maxNum = 0;
+          for (const p of allProducts) {
+            const m = String(p.code || '').trim().match(/^PRO(\d+)$/i);
+            if (m) {
+              const n = parseInt(m[1], 10);
+              if (!isNaN(n) && n > maxNum) maxNum = n;
+            }
+          }
+          resolvedCode = `PRO${String(maxNum + 1).padStart(2, '0')}`;
+        }
+        const barcodeExists = allProducts.some(
+          (p) => p.barcode && resolvedBarcode && p.barcode.trim() === resolvedBarcode.trim()
+        );
+        if (barcodeExists) {
+          resolvedBarcode = generateUniqueBarcode(allProducts.map((p) => p.barcode));
+        }
+      }
+
+      const candidateData = {
+        ...formData,
+        code: resolvedCode,
+        barcode: resolvedBarcode,
+      };
+
       const dupError = findDuplicateProductError(
         allProducts,
-        formData,
+        candidateData,
         productToEdit ? productToEdit.id : null
       );
       if (dupError) {
@@ -260,7 +328,7 @@ export const ProductsPage: React.FC = () => {
 
       const catObj = categories.find((c) => c.id === formData.category_id);
       const submissionData = {
-        ...formData,
+        ...candidateData,
         category_name: catObj ? catObj.name : '',
       };
       if (productToEdit) {

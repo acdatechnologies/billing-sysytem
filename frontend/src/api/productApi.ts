@@ -104,7 +104,7 @@ export const productApi = {
     }
     // Fallback: inspect existing products list
     try {
-      const list = await this.getProducts();
+      const list = await this.getProducts({ stockStatus: 'ALL' });
       let maxNum = 0;
       for (const p of list) {
         if (!p.code) continue;

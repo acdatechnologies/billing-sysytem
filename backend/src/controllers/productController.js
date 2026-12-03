@@ -82,6 +82,8 @@ function formatProduct(doc) {
     categoryName: p.categoryName || '',
     is_active: p.isActive,
     isActive: p.isActive,
+    created_at: p.createdAt || p.created_at || p.updatedAtLocal,
+    updated_at: p.updatedAt || p.updated_at || p.updatedAtLocal,
   };
 }
 
