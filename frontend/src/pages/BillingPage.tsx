@@ -17,6 +17,7 @@ import {
   Printer,
   Volume2,
   VolumeX,
+  Lock,
 } from 'lucide-react';
 import { Product, Invoice } from '../types';
 import {
@@ -549,6 +550,7 @@ export const BillingPage: React.FC = () => {
   };
 
   const handleNameInputChange = (val: string) => {
+    if (matchedCustomer) return; // Locked to existing registered customer for this mobile
     setCustomerName(val);
     setShowNameSuggestions(val.trim().length >= 2);
     if (selectedCustomerId) {
@@ -584,6 +586,23 @@ export const BillingPage: React.FC = () => {
   const handleFinalizeInvoice = async () => {
     setErrorMessage(null);
 
+    const trimmedMobile = customerMobile.trim();
+    const trimmedName = customerName.trim();
+
+    if (matchedCustomer && trimmedName && trimmedName.toLowerCase() !== matchedCustomer.name.trim().toLowerCase()) {
+      setErrorMessage(
+        `Mobile number ${trimmedMobile} is already registered to "${matchedCustomer.name}". Different name ("${trimmedName}") is not allowed.`
+      );
+      return;
+    }
+
+    if (trimmedMobile.length === 10 && !matchedCustomer && (!trimmedName || trimmedName.toLowerCase() === 'walk-in customer')) {
+      setErrorMessage('Please enter the Customer Name for this mobile number.');
+      return;
+    }
+
+    const resolvedName = matchedCustomer ? matchedCustomer.name : (trimmedName || 'Walk-in Customer');
+
     const validation = validateInvoice({
       items: cart.map((item) => ({
         productId: item.product.id,
@@ -591,8 +610,8 @@ export const BillingPage: React.FC = () => {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
       })),
-      customerName: customerName.trim() || 'Walk-in Customer',
-      customerMobile,
+      customerName: resolvedName,
+      customerMobile: trimmedMobile,
       customerGstin,
       paymentMethod,
       amountReceived: totals.grandTotal,
@@ -614,12 +633,49 @@ export const BillingPage: React.FC = () => {
         hour12: true,
       });
 
+      let resolvedCustomerId = selectedCustomerId || matchedCustomer?.id || '';
+      let finalCustomerName = resolvedName;
+
+      // Auto-register customer when billing with a new 10-digit mobile number
+      if (trimmedMobile.length === 10 && !resolvedCustomerId) {
+        try {
+          const createdCust = await customerApi.createCustomer({
+            name: resolvedName,
+            mobile: trimmedMobile,
+            gstin: customerGstin.trim() || undefined,
+          });
+          if (createdCust?.id) {
+            resolvedCustomerId = createdCust.id;
+            finalCustomerName = createdCust.name;
+          }
+        } catch (custErr: any) {
+          // If customer already exists in DB (409), verify exact name match
+          const latestList = await customerApi.getCustomers({ search: trimmedMobile }).catch(() => []);
+          const existing = latestList.find((c) => c.mobile === trimmedMobile);
+          if (existing) {
+            if (
+              trimmedName &&
+              trimmedName.toLowerCase() !== 'walk-in customer' &&
+              trimmedName.toLowerCase() !== existing.name.trim().toLowerCase()
+            ) {
+              setErrorMessage(
+                `Mobile number ${trimmedMobile} is already registered to "${existing.name}". Cannot bill under "${trimmedName}".`
+              );
+              setIsSubmitting(false);
+              return;
+            }
+            resolvedCustomerId = existing.id;
+            finalCustomerName = existing.name;
+          }
+        }
+      }
+
       const payload = {
         invoiceDate,
         invoiceTime,
-        customerId: selectedCustomerId || undefined,
-        customerName: customerName.trim() || 'Walk-in Customer',
-        customerMobile: customerMobile.trim() || undefined,
+        customerId: resolvedCustomerId || undefined,
+        customerName: finalCustomerName,
+        customerMobile: trimmedMobile || undefined,
         customerGstin: customerGstin.trim() || undefined,
         isInterstate,
         items: cart.map((item) => ({
@@ -737,16 +793,31 @@ export const BillingPage: React.FC = () => {
           </div>
 
           <div ref={nameWrapperRef} className="relative">
-            <label className="block text-[10px] text-slate-400 font-semibold uppercase mb-1">
-              Customer Name
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-[10px] text-slate-400 font-semibold uppercase">
+                Customer Name
+              </label>
+              {matchedCustomer && (
+                <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5">
+                  <Lock className="w-2.5 h-2.5" /> Locked
+                </span>
+              )}
+            </div>
             <input
               type="text"
               placeholder="Customer name"
+              readOnly={Boolean(matchedCustomer)}
               value={customerName}
-              onFocus={() => setShowNameSuggestions(customerName.trim().length >= 2)}
+              onFocus={() => {
+                if (!matchedCustomer) setShowNameSuggestions(customerName.trim().length >= 2);
+              }}
               onChange={(e) => handleNameInputChange(e.target.value)}
-              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              title={matchedCustomer ? `Locked to registered mobile owner: ${matchedCustomer.name}` : undefined}
+              className={`w-full p-2 border rounded-lg font-medium focus:outline-none focus:ring-2 ${
+                matchedCustomer
+                  ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900 cursor-not-allowed select-none'
+                  : 'bg-slate-50 border-slate-200 text-slate-800 focus:ring-red-500/20'
+              }`}
             />
             {showNameSuggestions && nameSuggestions.length > 0 && (
               <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">

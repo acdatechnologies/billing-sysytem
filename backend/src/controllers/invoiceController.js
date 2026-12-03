@@ -190,16 +190,59 @@ export async function createInvoice(req, res, next) {
 
     const normalizedItems = Array.isArray(data.items) ? data.items.map(normalizeInvoiceItem) : [];
 
+    // Enforce unique customer name per mobile number and auto-register/link customer
+    let custId = (data.customerId || data.customer_id || '').trim();
+    const rawMobile = String(data.customerMobile || data.customer_mobile || '').replace(/\D/g, '');
+    const custMobile = rawMobile.length === 12 && rawMobile.startsWith('91')
+      ? rawMobile.slice(2)
+      : rawMobile.length === 11 && rawMobile.startsWith('0')
+      ? rawMobile.slice(1)
+      : rawMobile;
+    let custName = (data.customerName || data.customer_name || 'Walk-in Customer').trim() || 'Walk-in Customer';
+    const custGstin = (data.customerGstin || data.customer_gstin || '').trim().toUpperCase();
+
+    if (custMobile && custMobile.length === 10) {
+      const existingByMobile = await Customer.findOne({ businessId, mobile: custMobile });
+      if (existingByMobile) {
+        if (
+          custName.toLowerCase() !== 'walk-in customer' &&
+          custName.toLowerCase() !== existingByMobile.name.trim().toLowerCase()
+        ) {
+          return res.status(409).json({
+            success: false,
+            error: `Mobile number ${custMobile} is already registered to "${existingByMobile.name}". Cannot bill under a different name ("${custName}").`,
+          });
+        }
+        custId = existingByMobile.customerId || existingByMobile._id.toString();
+        custName = existingByMobile.name;
+      } else {
+        const newCustId = `cust_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const newCustomer = new Customer({
+          customerId: newCustId,
+          businessId,
+          name: custName,
+          mobile: custMobile,
+          gstin: custGstin,
+          totalPurchases: 0,
+          totalBills: 0,
+          whatsappConsent: 1,
+          updatedAtLocal: new Date().toISOString(),
+        });
+        await newCustomer.save();
+        custId = newCustId;
+      }
+    }
+
     const newInvoice = new Invoice({
       invoiceId,
       businessId,
       invoiceNumber,
       invoiceDate: data.invoiceDate || data.invoice_date || new Date().toISOString().split('T')[0],
       invoiceTime: data.invoiceTime || data.invoice_time || new Date().toLocaleTimeString(),
-      customerId: data.customerId || data.customer_id || '',
-      customerName: (data.customerName || data.customer_name || 'Walk-in Customer').trim(),
-      customerMobile: (data.customerMobile || data.customer_mobile || '').trim(),
-      customerGstin: (data.customerGstin || data.customer_gstin || '').trim().toUpperCase(),
+      customerId: custId,
+      customerName: custName,
+      customerMobile: custMobile,
+      customerGstin: custGstin,
       isInterstate: Boolean(data.isInterstate || data.is_interstate),
       items: normalizedItems,
       subtotal: Number(data.subtotal) || 0,
@@ -256,11 +299,11 @@ export async function createInvoice(req, res, next) {
       }
     }
 
-    // Update customer stats if customerId provided
-    const custId = newInvoice.customerId;
-    if (custId) {
+    // Update customer stats if customerId resolved
+    const linkedCustId = newInvoice.customerId;
+    if (linkedCustId) {
       await Customer.findOneAndUpdate(
-        { $or: [{ customerId: custId }, { _id: custId.match(/^[0-9a-fA-F]{24}$/) ? custId : null }], businessId },
+        { $or: [{ customerId: linkedCustId }, { _id: linkedCustId.match(/^[0-9a-fA-F]{24}$/) ? linkedCustId : null }], businessId },
         {
           $inc: { totalPurchases: newInvoice.grandTotal, totalBills: 1 },
           lastPurchaseDate: newInvoice.invoiceDate,

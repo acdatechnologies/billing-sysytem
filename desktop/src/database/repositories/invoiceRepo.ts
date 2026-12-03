@@ -134,26 +134,29 @@ export function createInvoice(
       // Ignore counter update if setting doesn't exist
     }
 
-    // 2. Manage or update customer
+    // 2. Manage or update customer (enforce unique customer name per mobile)
     let custId = input.customerId;
-    const custMobile = input.customerMobile ? input.customerMobile.trim() : '';
-    const custName = input.customerName ? input.customerName.trim() : 'Walk-in Customer';
+    const rawMob = input.customerMobile ? input.customerMobile.replace(/\D/g, '') : '';
+    const custMobile = rawMob.length === 12 && rawMob.startsWith('91')
+      ? rawMob.slice(2)
+      : rawMob.length === 11 && rawMob.startsWith('0')
+      ? rawMob.slice(1)
+      : rawMob;
+    let custName = input.customerName ? input.customerName.trim() : 'Walk-in Customer';
 
-    if (custId) {
-      // Existing customer, update stats
-      db.prepare(`
-        UPDATE customers
-        SET total_purchases = total_purchases + ?,
-            total_bills = total_bills + 1,
-            last_purchase_date = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).run(input.grandTotal, input.invoiceDate, now, custId);
-    } else if (custMobile && custMobile.length >= 10) {
-      // Find by mobile or create new customer
-      const existingCust = db.prepare('SELECT id FROM customers WHERE mobile = ? AND business_id = ?').get(custMobile, businessId) as any;
+    if (custMobile && custMobile.length === 10) {
+      const existingCust = db.prepare('SELECT id, name FROM customers WHERE mobile = ? AND business_id = ?').get(custMobile, businessId) as any;
       if (existingCust) {
+        if (
+          custName.toLowerCase() !== 'walk-in customer' &&
+          custName.toLowerCase() !== String(existingCust.name || '').trim().toLowerCase()
+        ) {
+          throw new Error(
+            `Mobile number ${custMobile} is already registered to "${existingCust.name}". Different customer name ("${custName}") is not allowed.`
+          );
+        }
         custId = existingCust.id;
+        custName = existingCust.name;
         db.prepare(`
           UPDATE customers
           SET total_purchases = total_purchases + ?,
@@ -171,6 +174,15 @@ export function createInvoice(
           ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 1, ?, ?)
         `).run(custId, businessId, custName, custMobile, input.customerGstin || null, input.grandTotal, input.invoiceDate, now, now);
       }
+    } else if (custId) {
+      db.prepare(`
+        UPDATE customers
+        SET total_purchases = total_purchases + ?,
+            total_bills = total_bills + 1,
+            last_purchase_date = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(input.grandTotal, input.invoiceDate, now, custId);
     }
 
     // 3. Insert Invoice Record
