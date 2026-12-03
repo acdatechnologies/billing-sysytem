@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, FolderPlus, AlertCircle, Sparkles } from 'lucide-react';
+import { X, Save, FolderPlus, AlertCircle } from 'lucide-react';
 import { Product, ProductInput, ProductCategory } from '../types';
 import { productApi } from '../api/productApi';
 import { validateProduct } from '../utils/validators';
@@ -69,7 +69,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setFormData({
         name: productToEdit.name,
         code: productToEdit.code,
-        barcode: productToEdit.barcode || '',
+        barcode: productToEdit.barcode || generateUniqueBarcode(),
         category_id: productToEdit.category_id || '',
         unit: productToEdit.unit || 'PCS',
         size: productToEdit.size || '',
@@ -99,7 +99,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setFormData({
         name: '',
         code: 'PRO01',
-        barcode: '',
+        barcode: generateUniqueBarcode(),
         category_id: categories.length > 0 ? categories[0].id : '',
         unit: 'PCS',
         size: '',
@@ -286,22 +286,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-slate-700">
-                  Barcode / EAN <span className="text-slate-400 font-normal">(Optional)</span>
+                  Barcode / EAN
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setFormData({ ...formData, barcode: generateUniqueBarcode() })}
-                  className="text-[11px] text-red-600 hover:text-red-800 font-bold flex items-center gap-1"
-                >
-                  <Sparkles className="w-3 h-3" /> Auto-Generate
-                </button>
+                <span className="text-[11px] text-slate-400 font-medium">Auto-Generated (Read-Only)</span>
               </div>
               <input
                 type="text"
-                placeholder="Scan or enter barcode"
+                readOnly
+                placeholder="Auto-generated barcode"
                 value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 text-slate-800"
+                className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg font-mono text-slate-600 cursor-not-allowed select-none font-semibold focus:outline-none"
               />
             </div>
 
