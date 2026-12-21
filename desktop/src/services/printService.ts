@@ -5,8 +5,16 @@ import fs from 'fs';
 export interface PrintOptions {
   printerName?: string;
   silent?: boolean;
-  paperFormat: '58mm' | '80mm' | 'A4' | 'A5';
+  paperFormat?: '58mm' | '80mm' | 'A4' | 'A5' | string;
+  paperSize?: '58mm' | '80mm' | 'A4' | 'A5' | string;
   htmlContent: string;
+}
+
+function normalizePaperFormat(raw?: string): '58mm' | '80mm' | 'A4' | 'A5' {
+  if (raw === '58mm' || raw === '80mm' || raw === 'A4' || raw === 'A5') {
+    return raw;
+  }
+  return 'A4';
 }
 
 export async function getInstalledPrinters(window: BrowserWindow) {
@@ -26,11 +34,13 @@ export async function getInstalledPrinters(window: BrowserWindow) {
 }
 
 export async function printHtml(options: PrintOptions): Promise<{ success: boolean; message: string }> {
+  const format = normalizePaperFormat(options.paperFormat || options.paperSize);
+
   return new Promise((resolve, reject) => {
     // Create an invisible background BrowserWindow for clean, deterministic rendering
     const printWindow = new BrowserWindow({
       show: false,
-      width: options.paperFormat === '58mm' ? 220 : options.paperFormat === '80mm' ? 310 : 800,
+      width: format === '58mm' ? 220 : format === '80mm' ? 310 : 800,
       height: 900,
       webPreferences: {
         nodeIntegration: false,
@@ -45,13 +55,13 @@ export async function printHtml(options: PrintOptions): Promise<{ success: boole
           <meta charset="utf-8">
           <style>
             @page {
-              margin: ${options.paperFormat.endsWith('mm') ? '2mm' : '10mm'};
+              margin: ${format.endsWith('mm') ? '2mm' : '10mm'};
               size: ${
-                options.paperFormat === '58mm'
+                format === '58mm'
                   ? '58mm auto'
-                  : options.paperFormat === '80mm'
+                  : format === '80mm'
                   ? '80mm auto'
-                  : options.paperFormat === 'A5'
+                  : format === 'A5'
                   ? 'A5'
                   : 'A4'
               };
@@ -59,10 +69,10 @@ export async function printHtml(options: PrintOptions): Promise<{ success: boole
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
               margin: 0;
-              padding: ${options.paperFormat.endsWith('mm') ? '4px' : '16px'};
+              padding: ${format.endsWith('mm') ? '4px' : '16px'};
               color: #111827;
               background: #fff;
-              font-size: ${options.paperFormat === '58mm' ? '10px' : options.paperFormat === '80mm' ? '11px' : '12px'};
+              font-size: ${format === '58mm' ? '10px' : format === '80mm' ? '11px' : '12px'};
             }
             * { box-sizing: border-box; }
           </style>
@@ -78,9 +88,9 @@ export async function printHtml(options: PrintOptions): Promise<{ success: boole
     printWindow.webContents.on('did-finish-load', () => {
       // Determine pageSize configuration
       let pageSize: any = 'A4';
-      if (options.paperFormat === 'A5') pageSize = 'A5';
-      else if (options.paperFormat === '58mm') pageSize = { width: 58000, height: 200000 };
-      else if (options.paperFormat === '80mm') pageSize = { width: 80000, height: 297000 };
+      if (format === 'A5') pageSize = 'A5';
+      else if (format === '58mm') pageSize = { width: 58000, height: 200000 };
+      else if (format === '80mm') pageSize = { width: 80000, height: 297000 };
 
       printWindow.webContents.print(
         {
@@ -89,7 +99,7 @@ export async function printHtml(options: PrintOptions): Promise<{ success: boole
           deviceName: options.printerName || '',
           pageSize,
           margins: {
-            marginType: options.paperFormat.endsWith('mm') ? 'none' : 'default',
+            marginType: format.endsWith('mm') ? 'none' : 'default',
           },
         },
         (success, failureReason) => {
@@ -113,9 +123,10 @@ export async function printHtml(options: PrintOptions): Promise<{ success: boole
 export async function exportToPdfFile(
   parentWindow: BrowserWindow,
   htmlContent: string,
-  paperFormat: '58mm' | '80mm' | 'A4' | 'A5',
+  paperFormat?: '58mm' | '80mm' | 'A4' | 'A5' | string,
   defaultFileName = 'VND_Invoice.pdf'
 ): Promise<{ success: boolean; filePath?: string; message: string }> {
+  const format = normalizePaperFormat(paperFormat);
   const saveResult = await dialog.showSaveDialog(parentWindow, {
     title: 'Save Invoice as PDF',
     defaultPath: path.join(app.getPath('documents'), defaultFileName),
@@ -143,13 +154,13 @@ export async function exportToPdfFile(
         <meta charset="utf-8">
         <style>
           @page {
-            margin: ${paperFormat.endsWith('mm') ? '4mm' : '10mm'};
+            margin: ${format.endsWith('mm') ? '4mm' : '10mm'};
             size: ${
-              paperFormat === '58mm'
+              format === '58mm'
                 ? '58mm auto'
-                : paperFormat === '80mm'
+                : format === '80mm'
                 ? '80mm auto'
-                : paperFormat === 'A5'
+                : format === 'A5'
                 ? 'A5'
                 : 'A4'
             };
@@ -157,10 +168,10 @@ export async function exportToPdfFile(
           body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             margin: 0;
-            padding: ${paperFormat.endsWith('mm') ? '4px' : '20px'};
+            padding: ${format.endsWith('mm') ? '4px' : '20px'};
             color: #111827;
             background: #fff;
-            font-size: ${paperFormat === '58mm' ? '10px' : paperFormat === '80mm' ? '11px' : '12px'};
+            font-size: ${format === '58mm' ? '10px' : format === '80mm' ? '11px' : '12px'};
           }
           * { box-sizing: border-box; }
         </style>
@@ -177,15 +188,15 @@ export async function exportToPdfFile(
     pdfWindow.webContents.on('did-finish-load', async () => {
       try {
         let pageSize: any = 'A4';
-        if (paperFormat === 'A5') pageSize = 'A5';
-        else if (paperFormat === '58mm') pageSize = { width: 58000, height: 200000 };
-        else if (paperFormat === '80mm') pageSize = { width: 80000, height: 297000 };
+        if (format === 'A5') pageSize = 'A5';
+        else if (format === '58mm') pageSize = { width: 58000, height: 200000 };
+        else if (format === '80mm') pageSize = { width: 80000, height: 297000 };
 
         const pdfData = await pdfWindow.webContents.printToPDF({
           printBackground: true,
           pageSize,
           margins: {
-            marginType: paperFormat.endsWith('mm') ? 'none' : 'default',
+            marginType: format.endsWith('mm') ? 'none' : 'default',
           } as any,
         });
 

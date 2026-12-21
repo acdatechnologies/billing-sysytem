@@ -65,7 +65,10 @@ export const settingsApi = {
   async printInvoice(options: PrintInvoiceOptions): Promise<{ success: boolean; message?: string }> {
     const electron = getElectronAPI();
     if (electron) {
-      return await electron.printInvoice(options);
+      return await electron.printInvoice({
+        ...options,
+        paperFormat: options.paperSize || 'A4',
+      });
     }
     window.print();
     return { success: true };
@@ -75,7 +78,11 @@ export const settingsApi = {
   async exportPDF(input: ExportPDFInput): Promise<{ success: boolean; filePath?: string }> {
     const electron = getElectronAPI();
     if (electron) {
-      return await electron.exportPDF(input);
+      return await electron.exportPDF({
+        ...input,
+        paperFormat: input.paperSize || 'A4',
+        defaultFileName: input.defaultFilename || 'VND_Invoice.pdf',
+      });
     }
     window.print();
     return { success: true };

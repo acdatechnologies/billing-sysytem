@@ -23,6 +23,7 @@ export interface CreateInvoiceItemInput {
 }
 
 export interface CreateInvoiceInput {
+  invoiceNumber?: string;
   invoiceDate: string; // YYYY-MM-DD
   invoiceTime: string; // HH:MM:SS
   customerId?: string;

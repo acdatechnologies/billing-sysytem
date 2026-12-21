@@ -345,25 +345,45 @@ export function registerIpcHandlers(db: Database.Database) {
     return getInstalledPrinters(win);
   });
 
-  ipcMain.handle('printers:print', async (_, options: PrintOptions) => {
+  ipcMain.handle('printers:print', async (_, options: PrintOptions & { paperSize?: string }) => {
     try {
-      return await printHtml(options);
+      return await printHtml({
+        ...options,
+        paperFormat: options.paperFormat || options.paperSize || 'A4',
+      });
     } catch (err: any) {
       console.error('[IPC] Error in printers:print:', err);
       return { success: false, message: err.message || 'Failed to print invoice' };
     }
   });
 
-  ipcMain.handle('printers:exportPDF', async (event, input: { htmlContent: string; paperFormat: any; defaultFileName?: string }) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win) return { success: false, message: 'Window reference not found' };
-    try {
-      return await exportToPdfFile(win, input.htmlContent, input.paperFormat, input.defaultFileName);
-    } catch (err: any) {
-      console.error('[IPC] Error in printers:exportPDF:', err);
-      return { success: false, message: err.message || 'Failed to export PDF' };
+  ipcMain.handle(
+    'printers:exportPDF',
+    async (
+      event,
+      input: {
+        htmlContent: string;
+        paperFormat?: any;
+        paperSize?: any;
+        defaultFileName?: string;
+        defaultFilename?: string;
+      }
+    ) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win) return { success: false, message: 'Window reference not found' };
+      try {
+        return await exportToPdfFile(
+          win,
+          input.htmlContent,
+          input.paperFormat || input.paperSize || 'A4',
+          input.defaultFileName || input.defaultFilename || 'VND_Invoice.pdf'
+        );
+      } catch (err: any) {
+        console.error('[IPC] Error in printers:exportPDF:', err);
+        return { success: false, message: err.message || 'Failed to export PDF' };
+      }
     }
-  });
+  );
 
   // Cloud Synchronization Engine
   ipcMain.handle('sync:getStatus', async () => {

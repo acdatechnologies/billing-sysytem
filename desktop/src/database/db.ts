@@ -305,22 +305,23 @@ function seedDefaultData(db: Database.Database) {
     insertSettings.run(
       'set_default_001',
       defaultBizId,
-      'VND-',
-      1001,
-      18.0,
+      'INV-',
+      1,
+      5.0,
       'CASH',
       'A4',
       'Powered by VND Tech | Billing Software | Business Technology Solutions | Website: vndtech.in | Contact: 88255 08237',
-      '1. Goods once sold will not be taken back.\n2. Warranty as per manufacturer terms.\n3. Subject to local jurisdiction.',
+      '1. Goods once sold will not be taken back.\n2. Exchange within 7 days with original tag & bill.\n3. Subject to local jurisdiction.',
       now
     );
 
-    // Seed default product categories
+    // Seed clean textile/garment product categories (no dummy products or dummy customers)
     const categories = [
-      { id: 'cat_01', name: 'Electronics & Computers' },
-      { id: 'cat_02', name: 'Peripherals & Accessories' },
-      { id: 'cat_03', name: 'Software & Licenses' },
-      { id: 'cat_04', name: 'General Merchandise' },
+      { id: 'cat_01', name: "Men's Wear" },
+      { id: 'cat_02', name: "Women's Wear" },
+      { id: 'cat_03', name: 'Kids Wear' },
+      { id: 'cat_04', name: 'Sarees & Ethnic' },
+      { id: 'cat_05', name: 'Accessories & Innerwear' },
     ];
     const insertCat = db.prepare(`
       INSERT INTO product_categories (id, business_id, name, description, created_at)
@@ -330,45 +331,6 @@ function seedDefaultData(db: Database.Database) {
       insertCat.run(c.id, defaultBizId, c.name, `${c.name} Category`, now);
     }
 
-    // Seed some initial demo products to make the dashboard immediately useful
-    const demoProducts = [
-      { id: 'prod_01', name: 'VND Wireless Thermal Printer 80mm', code: 'PRN-80W', barcode: '8901234567890', catId: 'cat_01', catName: 'Electronics & Computers', unit: 'PCS', buy: 2800, sell: 4200, stock: 15, minStock: 3, gst: 18, hsn: '844332' },
-      { id: 'prod_02', name: 'VND Desktop Barcode Scanner 2D', code: 'SCN-2D', barcode: '8901234567891', catId: 'cat_01', catName: 'Electronics & Computers', unit: 'PCS', buy: 1400, sell: 2400, stock: 22, minStock: 5, gst: 18, hsn: '847160' },
-      { id: 'prod_03', name: 'Thermal Paper Roll 80mm (Pack of 10)', code: 'PPR-80MM', barcode: '8901234567892', catId: 'cat_02', catName: 'Peripherals & Accessories', unit: 'BOX', buy: 320, sell: 550, stock: 45, minStock: 10, gst: 12, hsn: '481190' },
-      { id: 'prod_04', name: 'USB-C Fast Charging Cable 2M', code: 'CBL-USBC', barcode: '8901234567893', catId: 'cat_02', catName: 'Peripherals & Accessories', unit: 'PCS', buy: 120, sell: 299, stock: 2, minStock: 5, gst: 18, hsn: '854442' }, // Low stock!
-      { id: 'prod_05', name: 'Wireless Ergonomic Optical Mouse', code: 'MSE-W01', barcode: '8901234567894', catId: 'cat_02', catName: 'Peripherals & Accessories', unit: 'PCS', buy: 350, sell: 699, stock: 1, minStock: 4, gst: 18, hsn: '847160' }, // Low stock!
-    ];
-
-    const insertProd = db.prepare(`
-      INSERT INTO products (
-        id, business_id, name, code, barcode, category_id, category_name, unit, purchase_price, selling_price,
-        opening_stock, current_stock, minimum_stock, gst_rate, hsn_code, is_active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-    `);
-
-    for (const p of demoProducts) {
-      insertProd.run(
-        p.id, defaultBizId, p.name, p.code, p.barcode, p.catId, p.catName, p.unit, p.buy, p.sell,
-        p.stock, p.stock, p.minStock, p.gst, p.hsn, now, now
-      );
-    }
-
-    // Seed a couple of initial customers
-    const demoCustomers = [
-      { id: 'cust_01', name: 'Senthil Kumar', mobile: '9842112345', email: 'senthil@example.com', address: '12 Gandhi Street, Coimbatore', gstin: '33AAECS1234E1Z1', state: 'Tamil Nadu', stateCode: '33' },
-      { id: 'cust_02', name: 'Lakshmi Narayanan', mobile: '9789012345', email: 'lakshmi@example.com', address: '45 Cross Cut Road, Coimbatore', gstin: '', state: 'Tamil Nadu', stateCode: '33' },
-    ];
-
-    const insertCust = db.prepare(`
-      INSERT INTO customers (
-        id, business_id, name, mobile, email, address, gstin, state, state_code, total_purchases, total_bills, last_purchase_date, whatsapp_consent, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, 1, ?, ?)
-    `);
-
-    for (const c of demoCustomers) {
-      insertCust.run(c.id, defaultBizId, c.name, c.mobile, c.email, c.address, c.gstin, c.state, c.stateCode, now, now);
-    }
-
-    console.log('[SQLite] Seeded default business, categories, products, and customers.');
+    console.log('[SQLite] Initialized clean shop database with garment categories.');
   }
 }
