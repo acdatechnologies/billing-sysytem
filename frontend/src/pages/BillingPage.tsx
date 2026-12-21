@@ -17,7 +17,9 @@ import {
   Printer,
   Volume2,
   VolumeX,
+  Camera,
 } from 'lucide-react';
+import { CameraBarcodeModal } from '../components/CameraBarcodeModal';
 import { Product, Invoice } from '../types';
 import {
   calculateLineItem,
@@ -83,6 +85,7 @@ export const BillingPage: React.FC = () => {
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
   const [scanSoundEnabled, setScanSoundEnabled] = useState<boolean>(() => {
     return localStorage.getItem('vnd_scan_sound') !== 'false';
   });
@@ -997,6 +1000,15 @@ export const BillingPage: React.FC = () => {
               />
               <button
                 type="button"
+                onClick={() => setIsCameraScannerOpen(true)}
+                title="Scan Barcode with Camera"
+                className="p-2 rounded-lg border bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 transition-colors shrink-0 flex items-center gap-1"
+              >
+                <Camera className="w-4 h-4" />
+                <span className="hidden sm:inline text-xs font-semibold">Camera</span>
+              </button>
+              <button
+                type="button"
                 onClick={toggleScanSound}
                 title={scanSoundEnabled ? 'Mute Scan Beep' : 'Enable Scan Beep'}
                 className={`p-2 rounded-lg border transition-colors shrink-0 ${
@@ -1402,6 +1414,13 @@ export const BillingPage: React.FC = () => {
         isOpen={isInvoiceModalOpen}
         onClose={() => setIsInvoiceModalOpen(false)}
         invoice={savedInvoice}
+      />
+
+      {/* Mobile Camera Barcode Scanner Modal */}
+      <CameraBarcodeModal
+        isOpen={isCameraScannerOpen}
+        onClose={() => setIsCameraScannerOpen(false)}
+        onScan={(code) => handleBarcodeScan(code)}
       />
     </div>
   );

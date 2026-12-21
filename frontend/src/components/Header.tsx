@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { PlusCircle, RefreshCw, Calendar, Clock, Store } from 'lucide-react';
+import { PlusCircle, Calendar, Clock, Store, Menu } from 'lucide-react';
 import { NavigationTab, BusinessInfo } from '../types';
 
 interface HeaderProps {
@@ -8,14 +8,14 @@ interface HeaderProps {
   onNewBill: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
+  onOpenMobileMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   businessInfo,
   onNewBill,
-  onRefresh,
-  isRefreshing,
+  onOpenMobileMenu,
 }) => {
   const [time, setTime] = useState<string>('');
   const [date, setDate] = useState<string>('');
@@ -73,13 +73,25 @@ export const Header: React.FC<HeaderProps> = ({
   const { title, subtitle } = getPageTitle(activeTab);
 
   return (
-    <header className="h-18 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-xs select-none flex-shrink-0">
-      <div>
-        <h2 className="text-xl font-bold text-slate-800 tracking-tight">{title}</h2>
-        <p className="text-xs text-slate-500 font-medium">{subtitle}</p>
+    <header className="h-16 md:h-18 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-3 shadow-xs select-none flex-shrink-0">
+      <div className="flex items-center gap-3 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className="md:hidden p-2 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100 active:bg-slate-200"
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-base md:text-xl font-bold text-slate-800 tracking-tight truncate">{title}</h2>
+          <p className="hidden sm:block text-xs text-slate-500 font-medium truncate">{subtitle}</p>
+        </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
         {/* Business Badge */}
         <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700">
           <Store className="w-3.5 h-3.5 text-rose-600" />
@@ -107,10 +119,11 @@ export const Header: React.FC<HeaderProps> = ({
         {activeTab !== 'billing' && (
           <button
             onClick={onNewBill}
-            className="flex items-center gap-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 active:from-red-800 active:to-rose-800 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-md shadow-red-600/25 transition-all duration-150"
+            className="flex items-center gap-1.5 md:gap-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 active:from-red-800 active:to-rose-800 text-white px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-semibold shadow-md shadow-red-600/25 transition-all duration-150"
           >
             <PlusCircle className="w-4 h-4" />
-            <span>+ New Bill</span>
+            <span className="hidden sm:inline">+ New Bill</span>
+            <span className="sm:hidden">Bill</span>
           </button>
         )}
       </div>

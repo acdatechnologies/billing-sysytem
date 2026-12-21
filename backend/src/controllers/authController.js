@@ -100,3 +100,30 @@ export async function getProfile(req, res, next) {
     next(err);
   }
 }
+
+export async function updateProfile(req, res, next) {
+  try {
+    const { name, phone, gstin, address, state, stateCode, website } = req.body;
+    const updates = {};
+    if (name !== undefined) updates.name = name;
+    if (phone !== undefined) updates.phone = phone;
+    if (gstin !== undefined) updates.gstin = gstin;
+    if (address !== undefined) updates.address = address;
+    if (state !== undefined) updates.state = state;
+    if (stateCode !== undefined) updates.stateCode = stateCode;
+    if (website !== undefined) updates.website = website;
+
+    const business = await Business.findOneAndUpdate(
+      { businessId: req.businessId },
+      { $set: updates },
+      { new: true }
+    ).select('-passwordHash');
+
+    if (!business) {
+      return res.status(404).json({ error: 'Business account not found.' });
+    }
+    res.json({ success: true, business });
+  } catch (err) {
+    next(err);
+  }
+}
