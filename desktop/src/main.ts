@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { initDatabase } from './database/db';
 import { registerIpcHandlers } from './ipc/handlers';
+import { initAutoUpdater, registerUpdaterIpcHandlers } from './services/updaterService';
 
 // Ensure single instance lock
 const gotTheLock = app.requestSingleInstanceLock();
@@ -33,6 +34,9 @@ function createWindow() {
   // Smooth window display
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
+    if (mainWindow) {
+      initAutoUpdater(mainWindow);
+    }
   });
 
   // Remove default menu for clean, modern desktop app feel
@@ -85,6 +89,7 @@ app.whenReady().then(() => {
   try {
     const db = initDatabase();
     registerIpcHandlers(db);
+    registerUpdaterIpcHandlers();
   } catch (error) {
     console.error('[Main] Failed to initialize database:', error);
   }

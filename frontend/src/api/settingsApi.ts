@@ -1,5 +1,5 @@
-import { getElectronAPI } from './apiClient';
-import { BusinessInfo, PrinterDevice } from '../types';
+import { getElectronAPI, restRequest } from './apiClient';
+import { AppUpdateStatus, BusinessInfo, PrinterDevice } from '../types';
 
 export interface PrinterSettingsInput {
   paperSize: string;
@@ -40,7 +40,59 @@ export const settingsApi = {
     if (electron) {
       return await electron.getBusinessInfo();
     }
-    return null;
+    try {
+      const token = localStorage.getItem('vnd_cloud_token');
+      if (!token) return null;
+      const res = await restRequest<{ success: boolean; business: any }>('/auth/me');
+      const b = res?.business;
+      if (!b) return null;
+      return {
+        id: b.businessId || b._id || '',
+        name: b.name || '',
+        gstin: b.gstin || '',
+        phone: b.phone || '',
+        email: b.email || '',
+        address: b.address || '',
+        state: b.state || 'Tamil Nadu',
+        state_code: b.stateCode || '33',
+        website: b.website || 'vndtech.in',
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  // Update business details in Web mode
+  async updateBusinessInfo(input: Partial<BusinessInfo>): Promise<BusinessInfo | null> {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.updateBusinessInfo === 'function') {
+      return await electron.updateBusinessInfo(input);
+    }
+    const res = await restRequest<{ success: boolean; business: any }>('/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: input.name,
+        phone: input.phone,
+        gstin: input.gstin,
+        address: input.address,
+        state: input.state,
+        stateCode: input.state_code,
+        website: input.website,
+      }),
+    });
+    const b = res?.business;
+    if (!b) return null;
+    return {
+      id: b.businessId || b._id || '',
+      name: b.name || '',
+      gstin: b.gstin || '',
+      phone: b.phone || '',
+      email: b.email || '',
+      address: b.address || '',
+      state: b.state || 'Tamil Nadu',
+      state_code: b.stateCode || '33',
+      website: b.website || 'vndtech.in',
+    };
   },
 
   // Save printer hardware and paper size configuration
@@ -86,5 +138,45 @@ export const settingsApi = {
     }
     window.print();
     return { success: true };
+  },
+
+  // Desktop Auto-Updater controls
+  async getUpdateStatus(): Promise<AppUpdateStatus> {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.getUpdateStatus === 'function') {
+      return await electron.getUpdateStatus();
+    }
+    return { state: 'unsupported', currentVersion: '1.0.0' };
+  },
+
+  async checkForUpdates(): Promise<AppUpdateStatus> {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.checkForUpdates === 'function') {
+      return await electron.checkForUpdates();
+    }
+    return { state: 'unsupported', currentVersion: '1.0.0', message: 'Updates apply only to the installed desktop app.' };
+  },
+
+  async downloadUpdate(): Promise<{ success: boolean; message?: string }> {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.downloadUpdate === 'function') {
+      return await electron.downloadUpdate();
+    }
+    return { success: false, message: 'Unsupported in browser mode.' };
+  },
+
+  async installUpdate(): Promise<void> {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.installUpdate === 'function') {
+      await electron.installUpdate();
+    }
+  },
+
+  onUpdateStatus(callback: (status: AppUpdateStatus) => void): () => void {
+    const electron = getElectronAPI();
+    if (electron && typeof electron.onUpdateStatus === 'function') {
+      return electron.onUpdateStatus(callback);
+    }
+    return () => {};
   },
 };

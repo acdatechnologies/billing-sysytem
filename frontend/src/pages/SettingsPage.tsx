@@ -16,9 +16,10 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { BusinessInfo, PrinterDevice, SyncStatus } from '../types';
+import { AppUpdateStatus, BusinessInfo, PrinterDevice, SyncStatus } from '../types';
 import { settingsApi } from '../api/settingsApi';
 import { syncApi } from '../api/syncApi';
+import { isElectron } from '../api/apiClient';
 import { useToast } from '../components/common';
 
 interface SettingsPageProps {
@@ -45,6 +46,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
   });
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isBackingUp, setIsBackingUp] = useState<boolean>(false);
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null);
 
   // Cloud Login Modal
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
@@ -60,6 +62,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
     syncApi.getSyncStatus().then((s) => {
       if (s) setSyncStatus(s);
     }).catch(console.error);
+    settingsApi.getUpdateStatus().then(setUpdateStatus).catch(console.error);
 
     if (businessInfo) {
       if (businessInfo.paper_size) setPaperSize(businessInfo.paper_size);
@@ -69,7 +72,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
 
   useEffect(() => {
     loadData();
+    const unsubscribe = settingsApi.onUpdateStatus((status) => {
+      setUpdateStatus(status);
+    });
+    return () => unsubscribe();
   }, [loadData]);
+
+  const handleCheckForUpdates = async () => {
+    try {
+      const res = await settingsApi.checkForUpdates();
+      setUpdateStatus(res);
+      if (res.state === 'not-available') {
+        toast.success(`You are on the latest version (v${res.currentVersion}).`);
+      } else if (res.state === 'available') {
+        toast.success(`New update v${res.availableVersion} is available!`);
+      } else if (res.state === 'error') {
+        toast.error(res.message || 'Unable to check updates.');
+      } else if (res.state === 'unsupported') {
+        toast.info(res.message || 'Auto-update checks run in the installed Desktop App (.exe).');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Update check failed.');
+    }
+  };
 
   const handleSavePrinterSettings = async () => {
     try {
@@ -484,11 +509,79 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ businessInfo, onRefr
                   Electron v34.5 | Node v20.19 | React v19
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">App Version:</span>
                 <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                  v{appInfo?.version || '1.0.0'}
+                  v{updateStatus?.currentVersion || appInfo?.version || '1.0.0'}
                 </span>
+              </div>
+
+              {/* Software Auto-Update Controls */}
+              <div className="pt-2 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-slate-800 block">Software Auto-Update</span>
+                    <span className="text-[11px] text-slate-500">
+                      {updateStatus?.message ||
+                        (isElectron()
+                          ? 'Checks GitHub Releases and preserves all local SQLite data.'
+                          : 'Available in installed Windows Desktop App (.exe).')}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {updateStatus?.state === 'downloaded' ? (
+                      <button
+                        type="button"
+                        onClick={() => settingsApi.installUpdate()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-xs transition-all cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Restart &amp; Update (v{updateStatus.availableVersion})</span>
+                      </button>
+                    ) : updateStatus?.state === 'available' ? (
+                      <button
+                        type="button"
+                        onClick={() => settingsApi.downloadUpdate()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold rounded-lg shadow-xs transition-all cursor-pointer"
+                      >
+                        <DownloadCloud className="w-3.5 h-3.5" />
+                        <span>Download v{updateStatus.availableVersion}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleCheckForUpdates}
+                        disabled={updateStatus?.state === 'checking' || updateStatus?.state === 'downloading'}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 text-red-600 ${
+                            updateStatus?.state === 'checking' || updateStatus?.state === 'downloading'
+                              ? 'animate-spin'
+                              : ''
+                          }`}
+                        />
+                        <span>
+                          {updateStatus?.state === 'checking'
+                            ? 'Checking...'
+                            : updateStatus?.state === 'downloading'
+                            ? `Downloading ${updateStatus.downloadProgress ?? 0}%`
+                            : 'Check for Updates'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {updateStatus?.state === 'downloading' && (
+                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
+                    <div
+                      className="bg-gradient-to-r from-red-600 to-rose-600 h-2 transition-all duration-200"
+                      style={{ width: `${Math.min(100, updateStatus.downloadProgress ?? 0)}%` }}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>

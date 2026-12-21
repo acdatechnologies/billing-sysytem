@@ -406,6 +406,32 @@ export interface ElectronAPI {
     Promise<{ success: boolean; filePath?: string; filename?: string; canceled?: boolean; message: string }>;
   getRawSalesReportCSV: (input: { type: 'INVOICES' | 'GSTR1'; filter?: ReportFilter }) =>
     Promise<{ csv: string; filename: string }>;
+
+  // Auto-Updater
+  getUpdateStatus?: () => Promise<AppUpdateStatus>;
+  checkForUpdates?: () => Promise<AppUpdateStatus>;
+  downloadUpdate?: () => Promise<{ success: boolean; message?: string }>;
+  installUpdate?: () => Promise<void>;
+  onUpdateStatus?: (callback: (status: AppUpdateStatus) => void) => () => void;
+}
+
+export type AppUpdateState =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+  | 'unsupported';
+
+export interface AppUpdateStatus {
+  state: AppUpdateState;
+  currentVersion: string;
+  availableVersion?: string;
+  releaseNotes?: string;
+  downloadProgress?: number;
+  message?: string;
 }
 
 declare global {

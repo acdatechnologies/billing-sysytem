@@ -1,18 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { DownloadCloud, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { Dashboard } from './components/Dashboard';
 import { ProductsPage } from './pages/ProductsPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { BillingPage } from './pages/BillingPage';
 import { InventoryPage } from './pages/InventoryPage';
-import { WhatsAppDataPage } from './pages/WhatsAppDataPage';
 import { BillHistoryPage } from './pages/BillHistoryPage';
 import { SalesReportsPage } from './pages/SalesReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { NavigationTab, DashboardMetrics, BusinessInfo } from './types';
+import { LoginPage } from './pages/LoginPage';
+import { AppUpdateStatus, NavigationTab, DashboardMetrics, BusinessInfo } from './types';
 import { dashboardApi } from './api/dashboardApi';
 import { settingsApi } from './api/settingsApi';
+import { isElectron } from './api/apiClient';
+import { authApi } from './api/authApi';
 
 const defaultMetrics: DashboardMetrics = {
   todaySales: 0,
@@ -26,11 +30,31 @@ const defaultMetrics: DashboardMetrics = {
 };
 
 export const App: React.FC = () => {
+  const isWebMode = !isElectron();
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return isElectron() || authApi.isAuthenticated();
+  });
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
   const [metrics, setMetrics] = useState<DashboardMetrics>(defaultMetrics);
   const [businessInfo, setBusinessInfo] = useState<BusinessInfo | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null);
+  const [dismissUpdateBanner, setDismissUpdateBanner] = useState(false);
+
+  // Subscribe to Electron desktop auto-updater events
+  useEffect(() => {
+    if (isWebMode) return;
+    settingsApi.getUpdateStatus().then(setUpdateStatus).catch(() => {});
+    const unsubscribe = settingsApi.onUpdateStatus((status) => {
+      setUpdateStatus(status);
+      if (status.state === 'available' || status.state === 'downloaded') {
+        setDismissUpdateBanner(false);
+      }
+    });
+    return () => unsubscribe();
+  }, [isWebMode]);
 
   // Monitor network connectivity for offline/online indication
   useEffect(() => {
@@ -64,8 +88,21 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (isAuthenticated) {
+      loadData();
+    }
+  }, [isAuthenticated, loadData]);
+
+  const handleLogout = () => {
+    authApi.logout();
+    setIsAuthenticated(false);
+    setBusinessInfo(undefined);
+    setMetrics(defaultMetrics);
+  };
+
+  if (isWebMode && !isAuthenticated) {
+    return <LoginPage onSuccess={() => setIsAuthenticated(true)} />;
+  }
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -93,13 +130,17 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-100 font-sans text-slate-800">
+    <div className="flex h-[100dvh] w-screen overflow-hidden bg-slate-100 font-sans text-slate-800">
       {/* Sidebar Navigation */}
       <Sidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         isOnline={isOnline}
         lowStockCount={metrics.lowStockCount}
+        isOpenMobile={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        isWebMode={isWebMode}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Area */}
@@ -111,15 +152,103 @@ export const App: React.FC = () => {
           onNewBill={() => setActiveTab('billing')}
           onRefresh={loadData}
           isRefreshing={isRefreshing}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
         />
 
+        {/* One-Click Desktop Auto-Update Banner */}
+        {!isWebMode &&
+          !dismissUpdateBanner &&
+          updateStatus &&
+          (updateStatus.state === 'available' ||
+            updateStatus.state === 'downloading' ||
+            updateStatus.state === 'downloaded') && (
+            <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 shadow-sm text-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-red-600/20 text-red-400 border border-red-500/30">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
+                <div>
+                  {updateStatus.state === 'available' && (
+                    <span>
+                      <strong className="text-white">New Software Update Available (v{updateStatus.availableVersion})</strong>
+                      <span className="text-slate-300 ml-2 hidden sm:inline">
+                        All existing bills, products &amp; customer data remain 100% safe.
+                      </span>
+                    </span>
+                  )}
+                  {updateStatus.state === 'downloading' && (
+                    <span className="flex items-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                      <strong>Downloading update v{updateStatus.availableVersion}...</strong>
+                      <span className="font-mono text-amber-300">{updateStatus.downloadProgress ?? 0}%</span>
+                    </span>
+                  )}
+                  {updateStatus.state === 'downloaded' && (
+                    <span>
+                      <strong className="text-emerald-400">
+                        Update v{updateStatus.availableVersion} Downloaded &amp; Ready!
+                      </strong>
+                      <span className="text-slate-300 ml-2 hidden sm:inline">
+                        Click Restart &amp; Update to apply now.
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {updateStatus.state === 'available' && (
+                  <button
+                    type="button"
+                    onClick={() => settingsApi.downloadUpdate()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold rounded-md shadow-xs transition-all cursor-pointer"
+                  >
+                    <DownloadCloud className="w-3.5 h-3.5" />
+                    <span>Download Update</span>
+                  </button>
+                )}
+
+                {updateStatus.state === 'downloading' && (
+                  <div className="w-28 bg-slate-700 rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-emerald-500 h-2 transition-all duration-200"
+                      style={{ width: `${Math.min(100, updateStatus.downloadProgress ?? 0)}%` }}
+                    />
+                  </div>
+                )}
+
+                {updateStatus.state === 'downloaded' && (
+                  <button
+                    type="button"
+                    onClick={() => settingsApi.installUpdate()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md shadow-xs transition-all cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Restart &amp; Update</span>
+                  </button>
+                )}
+
+                {updateStatus.state !== 'downloading' && (
+                  <button
+                    type="button"
+                    onClick={() => setDismissUpdateBanner(true)}
+                    title="Dismiss for now"
+                    className="p-1 text-slate-400 hover:text-white rounded transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
         {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-20 md:pb-6">
           {renderActivePage()}
         </main>
 
-        {/* Standard Persistent Invoice / Application Footer */}
-        <footer className="h-9 bg-white border-t border-slate-200 px-6 flex items-center justify-between text-[11px] text-slate-500 flex-shrink-0 select-none">
+        {/* Desktop Footer */}
+        <footer className="hidden md:flex h-9 bg-white border-t border-slate-200 px-6 items-center justify-between text-[11px] text-slate-500 flex-shrink-0 select-none">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-700">Powered by VND Tech</span>
             <span className="text-slate-300">|</span>
@@ -144,6 +273,13 @@ export const App: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onOpenMenu={() => setIsMobileMenuOpen(true)}
+      />
     </div>
   );
 };

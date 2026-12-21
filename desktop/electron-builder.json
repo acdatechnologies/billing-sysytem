@@ -15,6 +15,13 @@
   "asarUnpack": [
     "**/node_modules/better-sqlite3/**/*"
   ],
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "acdatechnologies",
+      "repo": "billing-sysytem"
+    }
+  ],
   "win": {
     "target": [
       {

@@ -62,6 +62,19 @@ export const electronAPI = {
     ipcRenderer.invoke('reports:exportCSV', input),
   getRawSalesReportCSV: (input: { type: 'INVOICES' | 'GSTR1'; filter?: any }) =>
     ipcRenderer.invoke('reports:getRawCSV', input),
+
+  // Auto-Updater (GitHub Releases)
+  getUpdateStatus: () => ipcRenderer.invoke('updater:getStatus'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStatus: (callback: (status: any) => void) => {
+    const handler = (_event: any, status: any) => callback(status);
+    ipcRenderer.on('updater:status', handler);
+    return () => {
+      ipcRenderer.removeListener('updater:status', handler);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);
