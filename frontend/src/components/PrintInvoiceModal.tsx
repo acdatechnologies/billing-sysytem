@@ -9,9 +9,17 @@ import {
   FileText,
   Receipt,
   Settings,
+  Bluetooth,
 } from 'lucide-react';
 import { Invoice, PrinterDevice } from '../types';
 import { settingsApi } from '../api/settingsApi';
+import {
+  isWebBluetoothSupported,
+  getConnectedBluetoothPrinterName,
+  connectBluetoothPrinter,
+  disconnectBluetoothPrinter,
+  printInvoiceViaBluetooth,
+} from '../utils/bluetoothPrinter';
 import { useToast } from './common';
 
 interface PrintInvoiceModalProps {
@@ -33,12 +41,17 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
   const [selectedPrinter, setSelectedPrinter] = useState<string>('');
   const [isSilent, setIsSilent] = useState<boolean>(false);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [isBtPrinting, setIsBtPrinting] = useState<boolean>(false);
+  const [btPrinterName, setBtPrinterName] = useState<string | null>(() =>
+    getConnectedBluetoothPrinterName()
+  );
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
+      setBtPrinterName(getConnectedBluetoothPrinterName());
       if (invoice?.business?.paper_size) {
         setPaperFormat(invoice.business.paper_size as any);
       }
@@ -115,6 +128,44 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
       toast.error(err.message || 'Failed to export PDF.');
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleBluetoothPrint = async () => {
+    if (!isWebBluetoothSupported()) {
+      toast.error('Web Bluetooth is not supported on this browser. Use Android Chrome or Desktop Chrome.');
+      return;
+    }
+    try {
+      setIsBtPrinting(true);
+      const thermalWidth: '58mm' | '80mm' = paperFormat === '58mm' ? '58mm' : '80mm';
+      const name = await printInvoiceViaBluetooth(invoice, thermalWidth);
+      setBtPrinterName(name);
+      toast.success(`Printed via Bluetooth (${name})!`);
+    } catch (err: any) {
+      if (err?.name !== 'NotFoundError') {
+        toast.error(err?.message || 'Bluetooth print failed.');
+      }
+    } finally {
+      setIsBtPrinting(false);
+    }
+  };
+
+  const handleConnectBluetooth = async () => {
+    try {
+      if (btPrinterName) {
+        disconnectBluetoothPrinter();
+        setBtPrinterName(null);
+        toast.info('Bluetooth printer disconnected.');
+        return;
+      }
+      const name = await connectBluetoothPrinter();
+      setBtPrinterName(name);
+      toast.success(`Connected to ${name}`);
+    } catch (err: any) {
+      if (err?.name !== 'NotFoundError') {
+        toast.error(err?.message || 'Failed to connect Bluetooth printer.');
+      }
     }
   };
 
@@ -215,7 +266,37 @@ export const PrintInvoiceModal: React.FC<PrintInvoiceModalProps> = ({
             </label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isWebBluetoothSupported() && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleConnectBluetooth}
+                  title={btPrinterName ? `Connected: ${btPrinterName} (Click to disconnect)` : 'Pair Bluetooth Thermal Printer'}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 border font-semibold rounded-lg shadow-xs transition-colors ${
+                    btPrinterName
+                      ? 'bg-blue-50 border-blue-300 text-blue-700 hover:bg-blue-100'
+                      : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700'
+                  }`}
+                >
+                  <Bluetooth className="w-3.5 h-3.5 text-blue-600" />
+                  <span className="max-w-[110px] truncate">
+                    {btPrinterName ? btPrinterName : 'Pair BT'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBluetoothPrint}
+                  disabled={isBtPrinting}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-xs transition-all disabled:opacity-50"
+                >
+                  <Bluetooth className="w-3.5 h-3.5" />
+                  <span>{isBtPrinting ? 'BT Printing...' : `BT Print (${paperFormat === '58mm' ? '58mm' : '80mm'})`}</span>
+                </button>
+              </>
+            )}
+
             <button
               onClick={handleExportPdf}
               disabled={isExporting}
