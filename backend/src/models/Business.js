@@ -13,6 +13,13 @@ const businessSchema = new mongoose.Schema(
     stateCode: { type: String, default: '33' },
     website: { type: String, default: 'vndtech.in' },
     isActive: { type: Boolean, default: true },
+    role: { type: String, enum: ['BUSINESS', 'SUPER_ADMIN'], default: 'BUSINESS' },
+    plan: { type: String, enum: ['TRIAL', 'MONTHLY', 'YEARLY', 'LIFETIME'], default: 'TRIAL' },
+    planStatus: { type: String, enum: ['ACTIVE', 'EXPIRED', 'SUSPENDED'], default: 'ACTIVE' },
+    subscriptionEndsAt: {
+      type: Date,
+      default: () => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    },
     lastSyncAt: { type: Date },
   },
   { timestamps: true }

@@ -10,8 +10,10 @@ import {
   Settings,
   X,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { NavigationTab } from '../types';
+import { SubscriptionStatus } from '../api/subscriptionApi';
 
 interface SidebarProps {
   activeTab: NavigationTab;
@@ -22,6 +24,7 @@ interface SidebarProps {
   onCloseMobile?: () => void;
   isWebMode?: boolean;
   onLogout?: () => void;
+  subscription?: SubscriptionStatus | null;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -32,6 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   isWebMode = false,
   onLogout,
+  subscription,
 }) => {
   const menuItems: { id: NavigationTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -43,6 +47,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'history', label: 'Bill History', icon: History },
     { id: 'reports', label: 'Sales Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
+    ...(subscription?.isSuperAdmin
+      ? [{ id: 'admin' as NavigationTab, label: 'Super Admin', icon: ShieldCheck }]
+      : []),
   ];
 
   const handleSelect = (tab: NavigationTab) => {
@@ -130,6 +137,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Bottom Footer */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-950/40 space-y-2">
+          {isWebMode && subscription && !subscription.isSuperAdmin && (
+            <div className="px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/70 text-[11px] flex items-center justify-between">
+              <span className="font-semibold text-slate-300">{subscription.plan}</span>
+              <span className="text-emerald-400 font-bold">
+                {subscription.plan === 'LIFETIME' ? 'Unlimited' : `${subscription.daysRemaining}d left`}
+              </span>
+            </div>
+          )}
           {isWebMode && onLogout && (
             <button
               type="button"

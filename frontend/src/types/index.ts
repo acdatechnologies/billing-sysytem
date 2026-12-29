@@ -7,7 +7,8 @@ export type NavigationTab =
   | 'whatsapp'
   | 'history'
   | 'reports'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 export interface BusinessInfo {
   id: string;

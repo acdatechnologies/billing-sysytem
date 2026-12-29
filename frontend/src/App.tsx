@@ -12,11 +12,14 @@ import { BillHistoryPage } from './pages/BillHistoryPage';
 import { SalesReportsPage } from './pages/SalesReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
+import { SubscriptionLockedModal } from './components/SubscriptionLockedModal';
 import { AppUpdateStatus, NavigationTab, DashboardMetrics, BusinessInfo } from './types';
 import { dashboardApi } from './api/dashboardApi';
 import { settingsApi } from './api/settingsApi';
 import { isElectron } from './api/apiClient';
 import { authApi } from './api/authApi';
+import { subscriptionApi, SubscriptionStatus } from './api/subscriptionApi';
 
 const defaultMetrics: DashboardMetrics = {
   todaySales: 0,
@@ -42,6 +45,7 @@ export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null);
   const [dismissUpdateBanner, setDismissUpdateBanner] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
 
   // Subscribe to Electron desktop auto-updater events
   useEffect(() => {
@@ -70,10 +74,14 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Fetch live metrics and business information
+  // Fetch live metrics, business information, and subscription status
   const loadData = useCallback(async () => {
     setIsRefreshing(true);
     try {
+      if (isWebMode) {
+        const subStatus = await subscriptionApi.getStatus().catch(() => null);
+        if (subStatus) setSubscription(subStatus);
+      }
       const [dashMetrics, bizInfo] = await Promise.all([
         dashboardApi.getDashboardMetrics(),
         settingsApi.getBusinessInfo(),
@@ -85,7 +93,7 @@ export const App: React.FC = () => {
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [isWebMode]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -97,11 +105,27 @@ export const App: React.FC = () => {
     authApi.logout();
     setIsAuthenticated(false);
     setBusinessInfo(undefined);
+    setSubscription(null);
     setMetrics(defaultMetrics);
   };
 
   if (isWebMode && !isAuthenticated) {
     return <LoginPage onSuccess={() => setIsAuthenticated(true)} />;
+  }
+
+  if (
+    isWebMode &&
+    subscription &&
+    !subscription.isSuperAdmin &&
+    (subscription.planStatus === 'EXPIRED' || subscription.planStatus === 'SUSPENDED')
+  ) {
+    return (
+      <SubscriptionLockedModal
+        subscription={subscription}
+        onRefresh={loadData}
+        onLogout={handleLogout}
+      />
+    );
   }
 
   const renderActivePage = () => {
@@ -124,6 +148,12 @@ export const App: React.FC = () => {
         return <SalesReportsPage />;
       case 'settings':
         return <SettingsPage businessInfo={businessInfo} onRefresh={loadData} />;
+      case 'admin':
+        return subscription?.isSuperAdmin ? (
+          <SuperAdminPage />
+        ) : (
+          <Dashboard metrics={metrics} onNavigate={setActiveTab} />
+        );
       default:
         return <Dashboard metrics={metrics} onNavigate={setActiveTab} />;
     }
@@ -141,6 +171,7 @@ export const App: React.FC = () => {
         onCloseMobile={() => setIsMobileMenuOpen(false)}
         isWebMode={isWebMode}
         onLogout={handleLogout}
+        subscription={subscription}
       />
 
       {/* Main Content Area */}
