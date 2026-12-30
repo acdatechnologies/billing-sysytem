@@ -12,6 +12,7 @@ import {
   listUserGroups,
   createUserGroup,
   updateUserGroup,
+  deleteUserGroup,
 } from '../controllers/subscriptionController.js';
 
 export const subscriptionRouter = express.Router();
@@ -32,3 +33,4 @@ adminRouter.patch('/users/:userId', updateCompanyUser);
 adminRouter.get('/user-groups', listUserGroups);
 adminRouter.post('/user-groups', createUserGroup);
 adminRouter.put('/user-groups/:groupId', updateUserGroup);
+adminRouter.delete('/user-groups/:groupId', deleteUserGroup);

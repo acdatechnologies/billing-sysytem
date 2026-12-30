@@ -10,6 +10,7 @@ import {
   Users,
   Plus,
   KeyRound,
+  Trash2,
 } from 'lucide-react';
 import {
   AdminBusinessRecord,
@@ -673,9 +674,23 @@ export const SuperAdminPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {groups.map((g) => (
               <div key={g.groupId} className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h4 className="font-bold text-sm text-slate-900">{g.name}</h4>
-                  <span className="text-[10px] font-mono text-slate-400">{g.groupId}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono text-slate-400">{g.groupId}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await subscriptionApi.deleteUserGroup(g.groupId);
+                        toast.success(`Deleted group "${g.name}"`);
+                        await loadAll();
+                      }}
+                      className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      title="Delete Group"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
                 {g.description && <p className="text-xs text-slate-500">{g.description}</p>}
                 <div className="flex flex-wrap gap-1.5 pt-1">

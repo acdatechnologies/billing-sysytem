@@ -321,38 +321,10 @@ export async function updateCompanyUser(req, res, next) {
   }
 }
 
-// Super Admin: List User Groups (auto-seed 3 helpful defaults if empty)
+// Super Admin: List User Groups
 export async function listUserGroups(req, res, next) {
   try {
-    let groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
-    if (groups.length === 0) {
-      const defaults = [
-        {
-          groupId: 'grp_owner',
-          businessId: 'GLOBAL',
-          name: 'Shop Owner (All Screens)',
-          description: 'Full access to all billing, stock, reports, and settings',
-          allowedScreens: ALL_SCREEN_KEYS,
-        },
-        {
-          groupId: 'grp_cashier',
-          businessId: 'GLOBAL',
-          name: 'Billing Cashier',
-          description: 'New Billing, Bill History, and Customers only',
-          allowedScreens: ['dashboard', 'billing', 'customers', 'history'],
-        },
-        {
-          groupId: 'grp_inventory',
-          businessId: 'GLOBAL',
-          name: 'Inventory Manager',
-          description: 'Products, Inventory Stock, and Dashboard',
-          allowedScreens: ['dashboard', 'products', 'inventory'],
-        },
-      ];
-      await UserGroup.insertMany(defaults);
-      groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
-    }
-
+    const groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
     res.json({ success: true, groups, allScreens: ALL_SCREEN_KEYS });
   } catch (err) {
     next(err);
@@ -403,6 +375,20 @@ export async function updateUserGroup(req, res, next) {
       return res.status(404).json({ error: 'User group not found.' });
     }
     res.json({ success: true, group });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Delete User Group
+export async function deleteUserGroup(req, res, next) {
+  try {
+    const { groupId } = req.params;
+    const deleted = await UserGroup.findOneAndDelete({ groupId });
+    if (!deleted) {
+      return res.status(404).json({ error: 'User group not found.' });
+    }
+    res.json({ success: true, message: 'User group deleted.' });
   } catch (err) {
     next(err);
   }

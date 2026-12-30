@@ -179,4 +179,10 @@ export const subscriptionApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  async deleteUserGroup(groupId: string): Promise<void> {
+    await restRequest(`/admin/user-groups/${encodeURIComponent(groupId)}`, {
+      method: 'DELETE',
+    });
+  },
 };
