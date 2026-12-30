@@ -26,7 +26,7 @@ import { Product, ProductCategory, ProductInput, StockAdjustmentInput } from '..
 import { productApi } from '../api/productApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { validateProduct, validateStockAdjustment, findDuplicateProductError } from '../utils/validators';
-import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../components/common';
+import { Pagination, DateRangeFilter, useTablePagination, useToast, DeleteConfirmModal } from '../components/common';
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { generateUniqueBarcode, renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
 
@@ -1331,29 +1331,21 @@ export const ProductsPage: React.FC = () => {
         />
       </div>
 
-      {/* Delete Confirmation Box */}
-      {deleteConfirmProduct && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-red-800">
-            <AlertCircle className="w-4 h-4 text-red-600" />
-            <span>Are you sure you want to delete <strong>"{deleteConfirmProduct.name}"</strong>?</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setDeleteConfirmProduct(null)}
-              className="px-3 py-1 text-xs bg-white text-slate-600 border border-slate-300 rounded hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleDeleteProduct}
-              className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 font-semibold"
-            >
-              Confirm Delete
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteConfirmProduct)}
+        title="Delete Product"
+        message={
+          deleteConfirmProduct ? (
+            <>
+              Are you sure you want to delete <strong>"{deleteConfirmProduct.name}"</strong>?
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, Delete"
+        onConfirm={handleDeleteProduct}
+        onCancel={() => setDeleteConfirmProduct(null)}
+      />
 
       {/* Printable Barcode Label Modal */}
       <BarcodeLabelModal

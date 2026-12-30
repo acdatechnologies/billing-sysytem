@@ -31,6 +31,7 @@ export interface AdminBusinessRecord {
   phone: string;
   panNumber?: string;
   gstin?: string;
+  address?: string;
   userGroupId?: string;
   plan: 'TRIAL' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
   planStatus: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
@@ -99,6 +100,35 @@ export const subscriptionApi = {
     return res.business;
   },
 
+  async updateCompany(
+    businessId: string,
+    payload: {
+      name?: string;
+      email?: string;
+      password?: string;
+      phone?: string;
+      panNumber?: string;
+      gstin?: string;
+      address?: string;
+      userGroupId?: string;
+    }
+  ): Promise<AdminBusinessRecord> {
+    const res = await restRequest<{ success: boolean; business: AdminBusinessRecord }>(
+      `/admin/businesses/${encodeURIComponent(businessId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.business;
+  },
+
+  async deleteCompany(businessId: string): Promise<void> {
+    await restRequest(`/admin/businesses/${encodeURIComponent(businessId)}`, {
+      method: 'DELETE',
+    });
+  },
+
   async updateBusinessPlan(
     businessId: string,
     payload: {
@@ -143,11 +173,24 @@ export const subscriptionApi = {
 
   async updateCompanyUser(
     userId: string,
-    payload: { userGroupId?: string; isActive?: boolean; name?: string; phone?: string }
+    payload: {
+      userGroupId?: string;
+      isActive?: boolean;
+      name?: string;
+      email?: string;
+      phone?: string;
+      password?: string;
+    }
   ): Promise<void> {
     await restRequest(`/admin/users/${encodeURIComponent(userId)}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteCompanyUser(userId: string): Promise<void> {
+    await restRequest(`/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
     });
   },
 

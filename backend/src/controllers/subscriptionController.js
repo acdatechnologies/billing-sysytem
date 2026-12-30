@@ -52,6 +52,12 @@ export async function getSubscriptionStatus(req, res, next) {
         allowedScreens = grp.allowedScreens;
         userGroupName = grp.name;
       }
+    } else if (!isSuperAdmin && business.userGroupId) {
+      const grp = await UserGroup.findOne({ groupId: business.userGroupId });
+      if (grp && grp.isActive && grp.allowedScreens?.length) {
+        allowedScreens = grp.allowedScreens;
+        userGroupName = grp.name;
+      }
     }
 
     let effectiveStatus = business.planStatus || 'ACTIVE';
@@ -249,6 +255,93 @@ export async function createCompanyByAdmin(req, res, next) {
   }
 }
 
+// Super Admin: Update Company details
+export async function updateCompanyByAdmin(req, res, next) {
+  try {
+    const { businessId } = req.params;
+    const { name, email, password, phone, panNumber, gstin, address, userGroupId } = req.body;
+
+    const business = await Business.findOne({ businessId });
+    if (!business) {
+      return res.status(404).json({ error: 'Company not found.' });
+    }
+
+    if (name !== undefined) business.name = name.trim();
+    if (phone !== undefined) business.phone = phone.trim();
+    if (panNumber !== undefined) business.panNumber = panNumber.trim().toUpperCase();
+    if (gstin !== undefined) business.gstin = gstin.trim().toUpperCase();
+    if (address !== undefined) business.address = address.trim();
+    if (userGroupId !== undefined) business.userGroupId = userGroupId.trim();
+
+    if (email !== undefined) {
+      const normalizedEmail = email.toLowerCase().trim();
+      if (!normalizedEmail) {
+        return res.status(400).json({ error: 'Email cannot be empty.' });
+      }
+      const existingBiz = await Business.findOne({
+        email: normalizedEmail,
+        businessId: { $ne: businessId },
+      });
+      const existingUser = await User.findOne({ email: normalizedEmail });
+      if (existingBiz || existingUser) {
+        return res.status(409).json({ error: 'An account with this email already exists.' });
+      }
+      business.email = normalizedEmail;
+    }
+
+    if (password !== undefined && password !== '') {
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      }
+      const salt = await bcrypt.genSalt(10);
+      business.passwordHash = await bcrypt.hash(password, salt);
+    }
+
+    await business.save();
+
+    res.json({
+      success: true,
+      message: `Company "${business.name}" updated successfully.`,
+      business: {
+        businessId: business.businessId,
+        schemaName: business.schemaName,
+        name: business.name,
+        email: business.email,
+        phone: business.phone,
+        panNumber: business.panNumber,
+        gstin: business.gstin,
+        userGroupId: business.userGroupId,
+        plan: business.plan,
+        planStatus: business.planStatus,
+        subscriptionEndsAt: business.subscriptionEndsAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Delete a Company and its staff users
+export async function deleteCompanyByAdmin(req, res, next) {
+  try {
+    const { businessId } = req.params;
+    const business = await Business.findOne({ businessId });
+    if (!business) {
+      return res.status(404).json({ error: 'Company not found.' });
+    }
+    if (isSuperAdminBusiness(business)) {
+      return res.status(400).json({ error: 'Cannot delete Super Admin account.' });
+    }
+
+    await User.deleteMany({ businessId });
+    await Business.deleteOne({ businessId });
+
+    res.json({ success: true, message: `Company "${business.name}" deleted successfully.` });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Super Admin: List Users for a Company
 export async function listCompanyUsers(req, res, next) {
   try {
@@ -325,17 +418,38 @@ export async function createCompanyUser(req, res, next) {
   }
 }
 
-// Super Admin: Update User's Group or Active status
+// Super Admin: Update User details, Group, Password, or Active status
 export async function updateCompanyUser(req, res, next) {
   try {
     const { userId } = req.params;
-    const { userGroupId, isActive, name, phone } = req.body;
+    const { userGroupId, isActive, name, email, phone, password } = req.body;
 
     const updates = {};
     if (userGroupId !== undefined) updates.userGroupId = userGroupId;
     if (typeof isActive === 'boolean') updates.isActive = isActive;
     if (name !== undefined) updates.name = name.trim();
     if (phone !== undefined) updates.phone = phone.trim();
+
+    if (email !== undefined) {
+      const normalizedEmail = email.toLowerCase().trim();
+      if (!normalizedEmail) {
+        return res.status(400).json({ error: 'Email cannot be empty.' });
+      }
+      const existingBiz = await Business.findOne({ email: normalizedEmail });
+      const existingUser = await User.findOne({ email: normalizedEmail, userId: { $ne: userId } });
+      if (existingBiz || existingUser) {
+        return res.status(409).json({ error: 'Email is already in use.' });
+      }
+      updates.email = normalizedEmail;
+    }
+
+    if (password !== undefined && password !== '') {
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      }
+      const salt = await bcrypt.genSalt(10);
+      updates.passwordHash = await bcrypt.hash(password, salt);
+    }
 
     const user = await User.findOneAndUpdate({ userId }, { $set: updates }, { new: true }).select(
       '-passwordHash'
@@ -344,6 +458,20 @@ export async function updateCompanyUser(req, res, next) {
       return res.status(404).json({ error: 'User not found.' });
     }
     res.json({ success: true, user });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Delete a Company User
+export async function deleteCompanyUser(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const deleted = await User.findOneAndDelete({ userId });
+    if (!deleted) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ success: true, message: 'User deleted successfully.' });
   } catch (err) {
     next(err);
   }

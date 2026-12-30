@@ -19,7 +19,7 @@ import {
   UserGroupRecord,
   subscriptionApi,
 } from '../api/subscriptionApi';
-import { useToast } from '../components/common';
+import { useToast, DeleteConfirmModal } from '../components/common';
 
 const SCREEN_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
@@ -45,18 +45,28 @@ export const SuperAdminPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { type: 'company'; item: AdminBusinessRecord }
+    | { type: 'user'; item: CompanyUserRecord }
+    | { type: 'group'; item: UserGroupRecord }
+    | null
+  >(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // Create Company Form
+  // Create / Edit Company Form
   const [showCreateCompany, setShowCreateCompany] = useState(false);
+  const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [compName, setCompName] = useState('');
   const [compEmail, setCompEmail] = useState('');
   const [compPassword, setCompPassword] = useState('');
   const [compPhone, setCompPhone] = useState('');
   const [compPan, setCompPan] = useState('');
   const [compGstin, setCompGstin] = useState('');
+  const [compAddress, setCompAddress] = useState('');
   const [compUserGroupId, setCompUserGroupId] = useState('');
 
-  // Create User Form
+  // Create / Edit User Form
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [userPassword, setUserPassword] = useState('');
@@ -133,52 +143,147 @@ export const SuperAdminPage: React.FC = () => {
     }
   };
 
+  const resetCompanyForm = () => {
+    setEditingCompanyId(null);
+    setCompName('');
+    setCompEmail('');
+    setCompPassword('');
+    setCompPhone('');
+    setCompPan('');
+    setCompGstin('');
+    setCompAddress('');
+    setCompUserGroupId('');
+    setShowCreateCompany(false);
+  };
+
+  const handleEditCompanyClick = (b: AdminBusinessRecord) => {
+    setEditingCompanyId(b.businessId);
+    setCompName(b.name);
+    setCompEmail(b.email);
+    setCompPassword('');
+    setCompPhone(b.phone || '');
+    setCompPan(b.panNumber || '');
+    setCompGstin(b.gstin || '');
+    setCompAddress(b.address || '');
+    setCompUserGroupId(b.userGroupId || '');
+    setShowCreateCompany(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setIsDeleting(true);
+      if (deleteTarget.type === 'company') {
+        const b = deleteTarget.item;
+        await subscriptionApi.deleteCompany(b.businessId);
+        toast.success(`Company "${b.name}" deleted!`);
+        if (editingCompanyId === b.businessId) resetCompanyForm();
+        if (selectedBusinessId === b.businessId) setSelectedBusinessId('');
+        await loadAll();
+      } else if (deleteTarget.type === 'user') {
+        const u = deleteTarget.item;
+        await subscriptionApi.deleteCompanyUser(u.userId);
+        toast.success('User deleted');
+        if (editingUserId === u.userId) resetUserForm();
+        await loadUsersForSelected(selectedBusinessId);
+      } else if (deleteTarget.type === 'group') {
+        const g = deleteTarget.item;
+        await subscriptionApi.deleteUserGroup(g.groupId);
+        if (editingGroupId === g.groupId) resetGroupForm();
+        toast.success(`Deleted group "${g.name}"`);
+        await loadAll();
+      }
+      setDeleteTarget(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await subscriptionApi.createCompany({
-        name: compName,
-        email: compEmail,
-        password: compPassword,
-        phone: compPhone,
-        panNumber: compPan,
-        gstin: compGstin,
-        userGroupId: compUserGroupId || undefined,
-        trialDays: 14,
-      });
-      toast.success('Company created with 14-day Free Trial!');
-      setCompName('');
-      setCompEmail('');
-      setCompPassword('');
-      setCompPhone('');
-      setCompPan('');
-      setCompGstin('');
-      setShowCreateCompany(false);
+      if (editingCompanyId) {
+        await subscriptionApi.updateCompany(editingCompanyId, {
+          name: compName,
+          email: compEmail,
+          phone: compPhone,
+          panNumber: compPan,
+          gstin: compGstin,
+          address: compAddress,
+          userGroupId: compUserGroupId,
+          ...(compPassword ? { password: compPassword } : {}),
+        });
+        toast.success('Company updated!');
+      } else {
+        await subscriptionApi.createCompany({
+          name: compName,
+          email: compEmail,
+          password: compPassword,
+          phone: compPhone,
+          panNumber: compPan,
+          gstin: compGstin,
+          address: compAddress,
+          userGroupId: compUserGroupId || undefined,
+          trialDays: 14,
+        });
+        toast.success('Company created with 14-day Free Trial!');
+      }
+      resetCompanyForm();
       await loadAll();
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to create company.');
+      toast.error(err?.message || `Failed to ${editingCompanyId ? 'update' : 'create'} company.`);
     }
+  };
+
+  const resetUserForm = () => {
+    setEditingUserId(null);
+    setUserName('');
+    setUserEmail('');
+    setUserPassword('');
+    setUserPhone('');
+    if (groups.length > 0) setUserGroupId(groups[0].groupId);
+  };
+
+  const handleEditUserClick = (u: CompanyUserRecord) => {
+    setEditingUserId(u.userId);
+    setUserName(u.name);
+    setUserEmail(u.email);
+    setUserPassword('');
+    setUserPhone(u.phone || '');
+    setUserGroupId(u.userGroupId || (groups[0]?.groupId ?? ''));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBusinessId) return;
     try {
-      await subscriptionApi.createCompanyUser(selectedBusinessId, {
-        name: userName,
-        email: userEmail,
-        password: userPassword,
-        phone: userPhone,
-        userGroupId,
-      });
-      toast.success('Company user created!');
-      setUserName('');
-      setUserEmail('');
-      setUserPassword('');
-      setUserPhone('');
+      if (editingUserId) {
+        await subscriptionApi.updateCompanyUser(editingUserId, {
+          name: userName,
+          email: userEmail,
+          phone: userPhone,
+          userGroupId,
+          ...(userPassword ? { password: userPassword } : {}),
+        });
+        toast.success('Company user updated!');
+      } else {
+        await subscriptionApi.createCompanyUser(selectedBusinessId, {
+          name: userName,
+          email: userEmail,
+          password: userPassword,
+          phone: userPhone,
+          userGroupId,
+        });
+        toast.success('Company user created!');
+      }
+      resetUserForm();
       await loadUsersForSelected(selectedBusinessId);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to create user.');
+      toast.error(err?.message || `Failed to ${editingUserId ? 'update' : 'create'} user.`);
     }
   };
 
@@ -328,7 +433,14 @@ export const SuperAdminPage: React.FC = () => {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setShowCreateCompany(!showCreateCompany)}
+              onClick={() => {
+                if (showCreateCompany) {
+                  resetCompanyForm();
+                } else {
+                  setEditingCompanyId(null);
+                  setShowCreateCompany(true);
+                }
+              }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs"
             >
               <Plus className="w-4 h-4" />
@@ -339,11 +451,26 @@ export const SuperAdminPage: React.FC = () => {
           {showCreateCompany && (
             <form
               onSubmit={handleCreateCompany}
-              className="bg-white p-5 rounded-xl border border-rose-200 space-y-3 shadow-xs"
+              className={`bg-white p-5 rounded-xl border space-y-3 shadow-xs ${
+                editingCompanyId ? 'border-blue-300 ring-1 ring-blue-100' : 'border-rose-200'
+              }`}
             >
-              <h3 className="text-sm font-bold text-slate-800">
-                New Company Account (Starts with 14-Day Free Trial)
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-800">
+                  {editingCompanyId
+                    ? 'Edit Company Account'
+                    : 'New Company Account (Starts with 14-Day Free Trial)'}
+                </h3>
+                {editingCompanyId && (
+                  <button
+                    type="button"
+                    onClick={resetCompanyForm}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 <input
                   required
@@ -361,10 +488,10 @@ export const SuperAdminPage: React.FC = () => {
                   className="p-2.5 border border-slate-300 rounded-lg"
                 />
                 <input
-                  required
+                  required={!editingCompanyId}
                   type="password"
                   minLength={6}
-                  placeholder="Password *"
+                  placeholder={editingCompanyId ? 'New Password (optional)' : 'Password *'}
                   value={compPassword}
                   onChange={(e) => setCompPassword(e.target.value)}
                   className="p-2.5 border border-slate-300 rounded-lg"
@@ -391,22 +518,34 @@ export const SuperAdminPage: React.FC = () => {
                   className="p-2.5 border border-slate-300 rounded-lg"
                 />
                 <select
+                  required
                   value={compUserGroupId}
                   onChange={(e) => setCompUserGroupId(e.target.value)}
                   className="p-2.5 border border-slate-300 rounded-lg font-medium"
                 >
-                  <option value="">-- Select User Group (Screen Access) --</option>
+                  <option value="">-- Select User Group (Screen Access) * --</option>
                   {groups.map((g) => (
                     <option key={g.groupId} value={g.groupId}>
                       {g.name}
                     </option>
                   ))}
                 </select>
+                <input
+                  required
+                  placeholder="Company Address *"
+                  value={compAddress}
+                  onChange={(e) => setCompAddress(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg sm:col-span-2"
+                />
                 <button
                   type="submit"
-                  className="p-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg sm:col-span-2 lg:col-span-3"
+                  className={`p-2.5 text-white font-bold rounded-lg sm:col-span-2 lg:col-span-3 ${
+                    editingCompanyId
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : 'bg-slate-900 hover:bg-slate-800'
+                  }`}
                 >
-                  Create Company
+                  {editingCompanyId ? 'Update Company' : 'Create Company'}
                 </button>
               </div>
             </form>
@@ -443,12 +582,18 @@ export const SuperAdminPage: React.FC = () => {
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
                         {b.plan}
                       </span>
+                      {!b.isSuperAdmin && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">
+                          {groups.find((g) => g.groupId === b.userGroupId)?.name || 'All Screens (No Group)'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
                       <span>{b.email}</span>
                       <span>Ph: {b.phone}</span>
                       {b.panNumber && <span className="font-mono">PAN: {b.panNumber}</span>}
+                      {b.address && <span>Addr: {b.address}</span>}
                       <span className="font-mono text-[11px]">
                         Schema: {b.schemaName || b.businessId}
                       </span>
@@ -463,6 +608,14 @@ export const SuperAdminPage: React.FC = () => {
 
                   {!b.isSuperAdmin && (
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleEditCompanyClick(b)}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Edit
+                      </button>
                       {b.effectiveStatus === 'SUSPENDED' ? (
                         <button
                           type="button"
@@ -494,6 +647,14 @@ export const SuperAdminPage: React.FC = () => {
                           <XCircle className="w-3.5 h-3.5" /> Suspend
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setDeleteTarget({ type: 'company', item: b })}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-rose-700 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </button>
                     </div>
                   )}
                 </div>
@@ -515,7 +676,7 @@ export const SuperAdminPage: React.FC = () => {
             >
               {businesses.map((b) => (
                 <option key={b.businessId} value={b.businessId}>
-                  {b.name} ({b.businessId})
+                  {b.name}
                 </option>
               ))}
             </select>
@@ -523,9 +684,24 @@ export const SuperAdminPage: React.FC = () => {
 
           <form
             onSubmit={handleCreateUser}
-            className="bg-white p-5 rounded-xl border border-slate-200 space-y-3"
+            className={`bg-white p-5 rounded-xl border space-y-3 ${
+              editingUserId ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'
+            }`}
           >
-            <h3 className="text-sm font-bold text-slate-800">Create User for Selected Company</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-800">
+                {editingUserId ? 'Edit User' : 'Create User for Selected Company'}
+              </h3>
+              {editingUserId && (
+                <button
+                  type="button"
+                  onClick={resetUserForm}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               <input
                 required
@@ -543,10 +719,10 @@ export const SuperAdminPage: React.FC = () => {
                 className="p-2.5 border border-slate-300 rounded-lg"
               />
               <input
-                required
+                required={!editingUserId}
                 type="password"
                 minLength={6}
-                placeholder="Password *"
+                placeholder={editingUserId ? 'New Password (optional)' : 'Password *'}
                 value={userPassword}
                 onChange={(e) => setUserPassword(e.target.value)}
                 className="p-2.5 border border-slate-300 rounded-lg"
@@ -564,9 +740,11 @@ export const SuperAdminPage: React.FC = () => {
               </select>
               <button
                 type="submit"
-                className="p-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg"
+                className={`p-2.5 text-white font-bold rounded-lg ${
+                  editingUserId ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'
+                }`}
               >
-                + Add User
+                {editingUserId ? 'Update User' : '+ Add User'}
               </button>
             </div>
           </form>
@@ -608,6 +786,14 @@ export const SuperAdminPage: React.FC = () => {
                     </select>
                     <button
                       type="button"
+                      onClick={() => handleEditUserClick(u)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
                       onClick={async () => {
                         await subscriptionApi.updateCompanyUser(u.userId, {
                           isActive: !u.isActive,
@@ -622,6 +808,15 @@ export const SuperAdminPage: React.FC = () => {
                       }`}
                     >
                       {u.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ type: 'user', item: u })}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-rose-700 border border-slate-200 hover:bg-rose-50 hover:border-rose-200"
+                      title="Delete User"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -731,12 +926,7 @@ export const SuperAdminPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await subscriptionApi.deleteUserGroup(g.groupId);
-                        if (editingGroupId === g.groupId) resetGroupForm();
-                        toast.success(`Deleted group "${g.name}"`);
-                        await loadAll();
-                      }}
+                      onClick={() => setDeleteTarget({ type: 'group', item: g })}
                       className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                       title="Delete Group"
                     >
@@ -760,6 +950,36 @@ export const SuperAdminPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={
+          deleteTarget?.type === 'company'
+            ? 'Delete Company'
+            : deleteTarget?.type === 'user'
+            ? 'Delete User'
+            : 'Delete User Group'
+        }
+        message={
+          deleteTarget?.type === 'company' ? (
+            <>
+              Are you sure you want to delete company <strong>"{deleteTarget.item.name}"</strong> and all its users? This action cannot be undone.
+            </>
+          ) : deleteTarget?.type === 'user' ? (
+            <>
+              Are you sure you want to delete user <strong>"{deleteTarget.item.name}"</strong>?
+            </>
+          ) : deleteTarget?.type === 'group' ? (
+            <>
+              Are you sure you want to delete user group <strong>"{deleteTarget.item.name}"</strong>?
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, Delete"
+        isDeleting={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt.js';
 
 export function authenticateBusiness(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -7,7 +8,7 @@ export function authenticateBusiness(req, res, next) {
   }
 
   const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_SECRET || 'vnd_tech_jwt_secret_production_key_2026';
+  const secret = getJwtSecret();
 
   try {
     const decoded = jwt.verify(token, secret);

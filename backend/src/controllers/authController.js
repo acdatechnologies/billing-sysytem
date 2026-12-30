@@ -4,8 +4,7 @@ import { Business } from '../models/Business.js';
 import { User } from '../models/User.js';
 import { UserGroup, ALL_SCREEN_KEYS } from '../models/UserGroup.js';
 import { isSuperAdminBusiness } from '../middleware/subscription.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'vnd_tech_jwt_secret_production_key_2026';
+import { getJwtSecret } from '../config/jwt.js';
 
 export async function register(req, res, next) {
   try {
@@ -42,7 +41,7 @@ export async function register(req, res, next) {
         email: business.email,
         allowedScreens: ALL_SCREEN_KEYS,
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: '90d' }
     );
 
@@ -98,7 +97,7 @@ export async function login(req, res, next) {
           email: business.email,
           allowedScreens: companyAllowedScreens,
         },
-        JWT_SECRET,
+        getJwtSecret(),
         { expiresIn: '90d' }
       );
 
@@ -160,7 +159,7 @@ export async function login(req, res, next) {
         userGroupId: user.userGroupId,
         allowedScreens,
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: '90d' }
     );
 

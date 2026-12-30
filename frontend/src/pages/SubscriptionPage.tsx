@@ -1,20 +1,47 @@
 import React from 'react';
-import { Crown, CheckCircle2, MessageCircle, Clock, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Crown, CheckCircle2, MessageCircle, Clock, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
 import { SubscriptionStatus } from '../api/subscriptionApi';
 
 interface SubscriptionPageProps {
   subscription: SubscriptionStatus | null;
+  error?: string | null;
+  isLoading?: boolean;
   onRefresh: () => void;
 }
 
 export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   subscription,
+  error,
+  isLoading = false,
   onRefresh,
 }) => {
   if (!subscription) {
+    if (error) {
+      return (
+        <div className="bg-white p-8 rounded-2xl border border-rose-200 max-w-xl mx-auto text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Failed to load subscription details</h3>
+            <p className="text-sm text-rose-600 mt-1">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
-        Loading subscription details...
+        {isLoading ? 'Loading subscription details...' : 'No subscription details available.'}
       </div>
     );
   }

@@ -2,6 +2,44 @@ import { Invoice } from '../models/Invoice.js';
 import { Product } from '../models/Product.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { Customer } from '../models/Customer.js';
+import { Counter } from '../models/Counter.js';
+
+export function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function allocateNextInvoiceNumber(businessId) {
+  let counter = await Counter.findOneAndUpdate(
+    { businessId, key: 'INVOICE' },
+    { $inc: { seq: 1 } },
+    { upsert: true, new: true }
+  );
+
+  // If first time using Counter for an existing business, sync seq above historical max
+  if (counter.seq === 1) {
+    const latest = await Invoice.find({ businessId }, { invoiceNumber: 1 })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+    let maxSeq = 0;
+    for (const inv of latest) {
+      const m = String(inv.invoiceNumber || '').match(/(\d+)$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxSeq) maxSeq = n;
+      }
+    }
+    if (maxSeq >= 1) {
+      counter = await Counter.findOneAndUpdate(
+        { businessId, key: 'INVOICE' },
+        { $set: { seq: maxSeq + 1 } },
+        { new: true }
+      );
+    }
+  }
+
+  return `INV-${String(counter.seq).padStart(2, '0')}`;
+}
 
 function normalizeInvoiceItem(it) {
   return {
@@ -114,7 +152,7 @@ export async function getNextInvoiceNumber(req, res, next) {
 export async function listInvoices(req, res, next) {
   try {
     const businessId = req.businessId || 'default';
-    const { status, paymentStatus, search, startDate, endDate } = req.query;
+    const { status, paymentStatus, search, startDate, endDate, limit } = req.query;
 
     const query = { businessId };
 
@@ -122,10 +160,11 @@ export async function listInvoices(req, res, next) {
     if (paymentStatus && paymentStatus !== 'ALL') query.paymentStatus = paymentStatus;
 
     if (search) {
+      const safeSearch = escapeRegex(String(search).trim());
       query.$or = [
-        { invoiceNumber: { $regex: search, $options: 'i' } },
-        { customerName: { $regex: search, $options: 'i' } },
-        { customerMobile: { $regex: search, $options: 'i' } },
+        { invoiceNumber: { $regex: safeSearch, $options: 'i' } },
+        { customerName: { $regex: safeSearch, $options: 'i' } },
+        { customerMobile: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -135,7 +174,10 @@ export async function listInvoices(req, res, next) {
       if (endDate) query.invoiceDate.$lte = endDate;
     }
 
-    const invoices = await Invoice.find(query).sort({ invoiceDate: -1, createdAt: -1 });
+    const maxLimit = Math.min(Math.max(parseInt(String(limit || '100'), 10) || 100, 1), 500);
+    const invoices = await Invoice.find(query)
+      .sort({ invoiceDate: -1, createdAt: -1 })
+      .limit(maxLimit);
     const formatted = invoices.map(formatInvoice);
     res.json({ success: true, count: formatted.length, data: formatted });
   } catch (err) {
@@ -168,24 +210,20 @@ export async function createInvoice(req, res, next) {
     const data = req.body;
     const invoiceId = data.invoiceId || data.id || `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    // Auto-generate invoice number if missing
+    // Idempotency guard: if this invoiceId was already saved (e.g. offline retry), return it without double stock deduction
+    const existingInv = await Invoice.findOne({ businessId, invoiceId });
+    if (existingInv) {
+      return res.status(200).json({
+        success: true,
+        duplicate: true,
+        data: formatInvoice(existingInv),
+      });
+    }
+
+    // Atomic invoice number generation if missing
     let invoiceNumber = data.invoiceNumber || data.invoice_number;
     if (!invoiceNumber) {
-      const invoices = await Invoice.find({ businessId }, { invoiceNumber: 1 });
-      let maxSeq = 0;
-      let prefix = 'INV-';
-      for (const inv of invoices) {
-        if (!inv.invoiceNumber) continue;
-        const str = String(inv.invoiceNumber).trim();
-        const match = str.match(/(\d+)$/);
-        if (match) {
-          const num = parseInt(match[1], 10);
-          if (!isNaN(num) && num > maxSeq) maxSeq = num;
-        }
-        if (str.startsWith('INV-')) prefix = 'INV-';
-        else if (str.startsWith('VND-')) prefix = 'VND-';
-      }
-      invoiceNumber = `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
+      invoiceNumber = await allocateNextInvoiceNumber(businessId);
     }
 
     const normalizedItems = Array.isArray(data.items) ? data.items.map(normalizeInvoiceItem) : [];

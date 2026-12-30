@@ -1,20 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { DownloadCloud, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { Dashboard } from './components/Dashboard';
-import { ProductsPage } from './pages/ProductsPage';
-import { CustomersPage } from './pages/CustomersPage';
-import { BillingPage } from './pages/BillingPage';
-import { InventoryPage } from './pages/InventoryPage';
-import { BillHistoryPage } from './pages/BillHistoryPage';
-import { SalesReportsPage } from './pages/SalesReportsPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
-import { SuperAdminPage } from './pages/SuperAdminPage';
-import { SubscriptionPage } from './pages/SubscriptionPage';
 import { SubscriptionLockedModal } from './components/SubscriptionLockedModal';
+
+const ProductsPage = lazy(() => import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage })));
+const CustomersPage = lazy(() => import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage })));
+const BillingPage = lazy(() => import('./pages/BillingPage').then((m) => ({ default: m.BillingPage })));
+const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const BillHistoryPage = lazy(() => import('./pages/BillHistoryPage').then((m) => ({ default: m.BillHistoryPage })));
+const SalesReportsPage = lazy(() => import('./pages/SalesReportsPage').then((m) => ({ default: m.SalesReportsPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })));
 import { AppUpdateStatus, NavigationTab, DashboardMetrics, BusinessInfo } from './types';
 import { dashboardApi } from './api/dashboardApi';
 import { settingsApi } from './api/settingsApi';
@@ -47,6 +48,7 @@ export const App: React.FC = () => {
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null);
   const [dismissUpdateBanner, setDismissUpdateBanner] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
+  const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
 
   // Subscribe to Electron desktop auto-updater events
   useEffect(() => {
@@ -80,16 +82,22 @@ export const App: React.FC = () => {
     setIsRefreshing(true);
     try {
       if (isWebMode) {
-        const subStatus = await subscriptionApi.getStatus().catch(() => null);
-        if (subStatus) {
-          setSubscription(subStatus);
-          if (
-            !subStatus.isSuperAdmin &&
-            subStatus.allowedScreens?.length &&
-            !subStatus.allowedScreens.includes(activeTab)
-          ) {
-            setActiveTab(subStatus.allowedScreens[0] as NavigationTab);
+        try {
+          setSubscriptionError(null);
+          const subStatus = await subscriptionApi.getStatus();
+          if (subStatus) {
+            setSubscription(subStatus);
+            if (
+              !subStatus.isSuperAdmin &&
+              subStatus.allowedScreens?.length &&
+              !subStatus.allowedScreens.includes(activeTab)
+            ) {
+              setActiveTab(subStatus.allowedScreens[0] as NavigationTab);
+            }
           }
+        } catch (subErr: any) {
+          setSubscription(null);
+          setSubscriptionError(subErr?.message || 'Failed to load subscription details.');
         }
       }
       const [dashMetrics, bizInfo] = await Promise.all([
@@ -116,6 +124,7 @@ export const App: React.FC = () => {
     setIsAuthenticated(false);
     setBusinessInfo(undefined);
     setSubscription(null);
+    setSubscriptionError(null);
     setMetrics(defaultMetrics);
   };
 
@@ -159,7 +168,14 @@ export const App: React.FC = () => {
       case 'settings':
         return <SettingsPage businessInfo={businessInfo} onRefresh={loadData} />;
       case 'subscription':
-        return <SubscriptionPage subscription={subscription} onRefresh={loadData} />;
+        return (
+          <SubscriptionPage
+            subscription={subscription}
+            error={subscriptionError}
+            isLoading={isRefreshing}
+            onRefresh={loadData}
+          />
+        );
       case 'admin':
         return subscription?.isSuperAdmin ? (
           <SuperAdminPage />
@@ -287,7 +303,15 @@ export const App: React.FC = () => {
 
         {/* Scrollable Page Body */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-20 md:pb-6">
-          {renderActivePage()}
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center h-48 text-xs font-semibold text-slate-500">
+                Loading...
+              </div>
+            }
+          >
+            {renderActivePage()}
+          </Suspense>
         </main>
 
         {/* Desktop Footer */}

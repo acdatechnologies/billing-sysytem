@@ -28,7 +28,7 @@ import { Customer, CustomerInput } from '../types';
 import { customerApi } from '../api/customerApi';
 // import { whatsappApi } from '../api/whatsappApi';
 import { validateCustomer } from '../utils/validators';
-import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../components/common';
+import { Pagination, DateRangeFilter, useTablePagination, useToast, DeleteConfirmModal } from '../components/common';
 
 export const CustomersPage: React.FC = () => {
   const toast = useToast();
@@ -809,29 +809,21 @@ export const CustomersPage: React.FC = () => {
         />
       </div>
 
-      {/* Delete Confirmation Alert */}
-      {deleteConfirmCust && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-red-800">
-            <AlertCircle className="w-4 h-4 text-red-600" />
-            <span>Are you sure you want to remove customer <strong>"{deleteConfirmCust.name}"</strong>?</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setDeleteConfirmCust(null)}
-              className="px-3 py-1 text-xs bg-white text-slate-600 border border-slate-300 rounded hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleDeleteCustomer}
-              className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 font-semibold"
-            >
-              Confirm Delete
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteConfirmCust)}
+        title="Remove Customer"
+        message={
+          deleteConfirmCust ? (
+            <>
+              Are you sure you want to remove customer <strong>"{deleteConfirmCust.name}"</strong>?
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, Remove"
+        onConfirm={handleDeleteCustomer}
+        onCancel={() => setDeleteConfirmCust(null)}
+      />
     </div>
   );
 };

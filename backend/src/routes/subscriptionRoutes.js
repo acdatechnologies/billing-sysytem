@@ -6,9 +6,12 @@ import {
   listAllBusinesses,
   updateBusinessSubscription,
   createCompanyByAdmin,
+  updateCompanyByAdmin,
+  deleteCompanyByAdmin,
   listCompanyUsers,
   createCompanyUser,
   updateCompanyUser,
+  deleteCompanyUser,
   listUserGroups,
   createUserGroup,
   updateUserGroup,
@@ -22,12 +25,15 @@ export const adminRouter = express.Router();
 adminRouter.use(authenticateBusiness, requireSuperAdmin);
 adminRouter.get('/businesses', listAllBusinesses);
 adminRouter.post('/businesses', createCompanyByAdmin);
+adminRouter.patch('/businesses/:businessId', updateCompanyByAdmin);
+adminRouter.delete('/businesses/:businessId', deleteCompanyByAdmin);
 adminRouter.patch('/businesses/:businessId/plan', updateBusinessSubscription);
 
 // Company Users
 adminRouter.get('/businesses/:businessId/users', listCompanyUsers);
 adminRouter.post('/businesses/:businessId/users', createCompanyUser);
 adminRouter.patch('/users/:userId', updateCompanyUser);
+adminRouter.delete('/users/:userId', deleteCompanyUser);
 
 // User Groups (Screen-level permissions)
 adminRouter.get('/user-groups', listUserGroups);
