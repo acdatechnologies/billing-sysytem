@@ -69,6 +69,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
 
   Future<void> _showCreateCompanyDialog() async {
     final nameCtrl = TextEditingController();
+    final domainCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
@@ -85,6 +86,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Company Name *')),
+                TextField(controller: domainCtrl, decoration: const InputDecoration(labelText: 'Domain Name * (e.g. suriya)')),
                 TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email *')),
                 TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password *')),
                 TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone *')),
@@ -108,6 +110,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
               onPressed: () async {
                 await ApiClient.adminCreateCompany({
                   'name': nameCtrl.text,
+                  'domainName': domainCtrl.text.trim().toLowerCase(),
                   'email': emailCtrl.text,
                   'password': passCtrl.text,
                   'phone': phoneCtrl.text,

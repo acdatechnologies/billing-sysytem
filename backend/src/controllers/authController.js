@@ -191,6 +191,28 @@ export async function login(req, res, next) {
   }
 }
 
+export async function getTenantByDomain(req, res, next) {
+  try {
+    const clean = String(req.params.domainName || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '');
+    if (!clean) {
+      return res.status(400).json({ error: 'Domain name is required.' });
+    }
+    const business = await Business.findOne({
+      $or: [{ domainName: clean }, { schemaName: clean }, { businessId: clean }],
+    }).select('businessId domainName schemaName name');
+
+    if (!business) {
+      return res.status(404).json({ error: 'Company not found for this domain.' });
+    }
+    res.json({ success: true, tenant: business });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getProfile(req, res, next) {
   try {
     const business = await Business.findOne({ businessId: req.businessId }).select('-passwordHash');
@@ -231,15 +253,39 @@ export async function getProfile(req, res, next) {
 
 export async function updateProfile(req, res, next) {
   try {
-    const { name, phone, gstin, address, state, stateCode, website } = req.body;
+    const {
+      name,
+      phone,
+      panNumber,
+      gstin,
+      address,
+      country,
+      state,
+      city,
+      stateCode,
+      website,
+      businessType,
+      businessCategory,
+      pincode,
+      logoData,
+      signatureData,
+    } = req.body;
     const updates = {};
-    if (name !== undefined) updates.name = name;
-    if (phone !== undefined) updates.phone = phone;
-    if (gstin !== undefined) updates.gstin = gstin;
-    if (address !== undefined) updates.address = address;
-    if (state !== undefined) updates.state = state;
-    if (stateCode !== undefined) updates.stateCode = stateCode;
-    if (website !== undefined) updates.website = website;
+    if (name !== undefined) updates.name = name.trim();
+    if (phone !== undefined) updates.phone = phone.trim();
+    if (panNumber !== undefined) updates.panNumber = panNumber.trim().toUpperCase();
+    if (gstin !== undefined) updates.gstin = gstin.trim().toUpperCase();
+    if (address !== undefined) updates.address = address.trim();
+    if (country !== undefined) updates.country = country.trim();
+    if (state !== undefined) updates.state = state.trim();
+    if (city !== undefined) updates.city = city.trim();
+    if (stateCode !== undefined) updates.stateCode = stateCode.trim();
+    if (website !== undefined) updates.website = website.trim();
+    if (businessType !== undefined) updates.businessType = businessType.trim();
+    if (businessCategory !== undefined) updates.businessCategory = businessCategory.trim();
+    if (pincode !== undefined) updates.pincode = pincode.trim();
+    if (logoData !== undefined) updates.logoData = logoData;
+    if (signatureData !== undefined) updates.signatureData = signatureData;
 
     const business = await Business.findOneAndUpdate(
       { businessId: req.businessId },

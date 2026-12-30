@@ -196,6 +196,7 @@ export async function createCompanyByAdmin(req, res, next) {
   try {
     const {
       name,
+      domainName,
       email,
       password,
       phone,
@@ -215,6 +216,25 @@ export async function createCompanyByAdmin(req, res, next) {
       return res.status(400).json({ error: 'Name, email, password and phone are required.' });
     }
 
+    const cleanDomain = String(domainName || name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '')
+      .replace(/^-+|-+$/g, '');
+
+    if (!cleanDomain || cleanDomain.length < 2) {
+      return res.status(400).json({ error: 'Valid domain name (min 2 letters/numbers) is required.' });
+    }
+
+    const existingDomain = await Business.findOne({
+      $or: [{ domainName: cleanDomain }, { businessId: cleanDomain }],
+    });
+    if (existingDomain) {
+      return res.status(409).json({
+        error: `Domain name "${cleanDomain}" is already taken. Please choose another.`,
+      });
+    }
+
     const normalizedEmail = email.toLowerCase().trim();
     const existingBiz = await Business.findOne({ email: normalizedEmail });
     const existingUser = await User.findOne({ email: normalizedEmail });
@@ -224,17 +244,13 @@ export async function createCompanyByAdmin(req, res, next) {
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
-    const cleanSlug = name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'company';
-    const schemaName = `${cleanSlug}_${Date.now().toString().slice(-4)}`;
-    const businessId = `biz_${schemaName}`;
+    const schemaName = cleanDomain;
+    const businessId = cleanDomain;
     const endsAt = new Date(Date.now() + Number(trialDays || 14) * 24 * 60 * 60 * 1000);
 
     const business = new Business({
       businessId,
+      domainName: cleanDomain,
       schemaName,
       name: name.trim(),
       email: normalizedEmail,
@@ -259,9 +275,10 @@ export async function createCompanyByAdmin(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `Company "${business.name}" created with ${trialDays}-day free trial.`,
+      message: `Company "${business.name}" (${cleanDomain}) created with ${trialDays}-day free trial.`,
       business: {
         businessId: business.businessId,
+        domainName: business.domainName,
         schemaName: business.schemaName,
         name: business.name,
         email: business.email,

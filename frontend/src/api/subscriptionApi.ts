@@ -25,6 +25,7 @@ export interface SubscriptionStatus {
 
 export interface AdminBusinessRecord {
   businessId: string;
+  domainName?: string;
   schemaName?: string;
   name: string;
   email: string;
@@ -107,6 +108,7 @@ export const subscriptionApi = {
 
   async createCompany(payload: {
     name: string;
+    domainName?: string;
     email: string;
     password: string;
     phone: string;

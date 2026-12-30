@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Store, Mail, Lock, Phone, Building2, MapPin, ArrowRight, Loader2, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { authApi } from '../api/authApi';
+import { restRequest } from '../api/apiClient';
 
 interface LoginPageProps {
   onSuccess: () => void;
@@ -17,6 +18,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
   const [address, setAddress] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tenantName, setTenantName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const host = window.location.hostname.toLowerCase();
+    const parts = host.split('.');
+    // Detect custom tenant subdomain e.g. suriya.vndtech.in (ignore localhost, IP, or vercel.app root)
+    if (
+      parts.length >= 3 &&
+      !host.endsWith('.vercel.app') &&
+      !host.endsWith('.onrender.com') &&
+      parts[0] !== 'www' &&
+      parts[0] !== 'app'
+    ) {
+      const sub = parts[0];
+      restRequest<{ success: boolean; tenant?: { name: string } }>(`/auth/tenant/${encodeURIComponent(sub)}`)
+        .then((res) => {
+          if (res?.tenant?.name) setTenantName(res.tenant.name);
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,9 +75,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
             V
           </div>
           <div>
-            <h1 className="font-bold text-xl tracking-tight">VND Tech Billing</h1>
+            <h1 className="font-bold text-xl tracking-tight">
+              {tenantName || 'VND Tech Billing'}
+            </h1>
             <p className="text-xs text-slate-400 font-medium">
-              Web & Mobile POS • Cloud Sync
+              {tenantName ? 'Powered by VND Tech • Tenant Portal' : 'Web & Mobile POS • Cloud Sync'}
             </p>
           </div>
         </div>
@@ -112,7 +136,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. VND Tech Textiles"
+                  placeholder="e.g. Sri Murugan Enterprises"
                   className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                 />
               </div>

@@ -104,6 +104,7 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
   const [showCreateCompany, setShowCreateCompany] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [compName, setCompName] = useState('');
+  const [compDomain, setCompDomain] = useState('');
   const [compEmail, setCompEmail] = useState('');
   const [compPassword, setCompPassword] = useState('');
   const [compPhone, setCompPhone] = useState('');
@@ -298,6 +299,7 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
   const resetCompanyForm = () => {
     setEditingCompanyId(null);
     setCompName('');
+    setCompDomain('');
     setCompEmail('');
     setCompPassword('');
     setCompPhone('');
@@ -317,6 +319,7 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
   const handleEditCompanyClick = (b: AdminBusinessRecord) => {
     setEditingCompanyId(b.businessId);
     setCompName(b.name);
+    setCompDomain(b.domainName || b.schemaName || b.businessId);
     setCompEmail(b.email);
     setCompPassword('');
     setCompPhone(b.phone || '');
@@ -390,6 +393,7 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
       } else {
         await subscriptionApi.createCompany({
           name: compName,
+          domainName: compDomain,
           email: compEmail,
           password: compPassword,
           phone: compPhone,
@@ -623,8 +627,28 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
                   required
                   placeholder="Company / Shop Name *"
                   value={compName}
-                  onChange={(e) => setCompName(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCompName(val);
+                    if (!editingCompanyId) {
+                      setCompDomain(
+                        val
+                          .toLowerCase()
+                          .replace(/[^a-z0-9-]+/g, '')
+                      );
+                    }
+                  }}
                   className="p-2.5 border border-slate-300 rounded-lg"
+                />
+                <input
+                  required
+                  disabled={Boolean(editingCompanyId)}
+                  placeholder="Domain Name * (e.g. suriya)"
+                  value={compDomain}
+                  onChange={(e) =>
+                    setCompDomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, ''))
+                  }
+                  className="p-2.5 border border-slate-300 rounded-lg font-mono disabled:bg-slate-100"
                 />
                 <input
                   required
@@ -837,8 +861,8 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
                             {b.panNumber && <div className="font-mono text-[11px]">PAN: {b.panNumber}</div>}
                           </td>
                           <td className="px-4 py-3">
-                            <div className="font-mono text-[11px] text-slate-600">
-                              {b.schemaName || b.businessId}
+                            <div className="font-mono text-[11px] text-slate-700 font-semibold">
+                              {b.domainName || b.schemaName || b.businessId}
                             </div>
                             {!b.isSuperAdmin && (
                               <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">
