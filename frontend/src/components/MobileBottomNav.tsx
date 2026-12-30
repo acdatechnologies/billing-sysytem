@@ -36,7 +36,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     ? allNavItems.filter((item) => allowedScreens.includes(item.id))
     : allNavItems;
 
-  const isMoreActive = ['inventory', 'customers', 'reports', 'settings', 'subscription', 'admin'].includes(activeTab);
+  const isMoreActive = [
+    'inventory',
+    'customers',
+    'reports',
+    'settings',
+    'subscription',
+    'master-company',
+    'master-groups',
+    'master-users',
+  ].includes(activeTab);
 
   return (
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">

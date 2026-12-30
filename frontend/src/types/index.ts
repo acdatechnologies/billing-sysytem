@@ -8,8 +8,11 @@ export type NavigationTab =
   | 'history'
   | 'reports'
   | 'settings'
+  | 'profile'
   | 'subscription'
-  | 'admin';
+  | 'master-company'
+  | 'master-groups'
+  | 'master-users';
 
 export interface BusinessInfo {
   id: string;

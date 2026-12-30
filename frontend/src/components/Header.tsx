@@ -9,6 +9,7 @@ interface HeaderProps {
   onRefresh: () => void;
   isRefreshing: boolean;
   onOpenMobileMenu?: () => void;
+  onOpenProfile?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -16,6 +17,7 @@ export const Header: React.FC<HeaderProps> = ({
   businessInfo,
   onNewBill,
   onOpenMobileMenu,
+  onOpenProfile,
 }) => {
   const [time, setTime] = useState<string>('');
   const [date, setDate] = useState<string>('');
@@ -65,10 +67,16 @@ export const Header: React.FC<HeaderProps> = ({
         return { title: 'Sales & Tax Reports', subtitle: 'In-depth financial reports, GST summaries & export' };
       case 'settings':
         return { title: 'Software Settings', subtitle: 'Store details, printer setup, cloud sync and backup' };
+      case 'profile':
+        return { title: 'Company Profile', subtitle: 'View and update your registered company details' };
       case 'subscription':
         return { title: 'My Subscription', subtitle: 'Current plan, trial days & upgrade options' };
-      case 'admin':
-        return { title: 'Super Admin', subtitle: 'Manage tenant subscriptions, trials, and shop accounts' };
+      case 'master-company':
+        return { title: 'Master • Company', subtitle: 'Create and manage company accounts & schemas' };
+      case 'master-groups':
+        return { title: 'Master • User Group', subtitle: 'Define user groups and allowed screens' };
+      case 'master-users':
+        return { title: 'Master • User', subtitle: 'Create company users and assign user groups' };
       default:
         return { title: 'VND Tech Billing', subtitle: 'Business Technology Solutions' };
     }
@@ -97,7 +105,12 @@ export const Header: React.FC<HeaderProps> = ({
 
       <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
         {/* Business Badge */}
-        <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700">
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          className="hidden lg:flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+          title="View & Edit Company Profile"
+        >
           <Store className="w-3.5 h-3.5 text-rose-600" />
           <span>{businessInfo?.name || 'VND Tech Enterprises'}</span>
           {businessInfo?.gstin && (
@@ -105,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
               GST: {businessInfo.gstin}
             </span>
           )}
-        </div>
+        </button>
 
         {/* Date & Time */}
         <div className="hidden md:flex items-center gap-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">

@@ -20,6 +20,7 @@ import {
   subscriptionApi,
 } from '../api/subscriptionApi';
 import { useToast, DeleteConfirmModal } from '../components/common';
+import { locationApi } from '../api/locationApi';
 
 const SCREEN_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
@@ -33,9 +34,40 @@ const SCREEN_LABELS: Record<string, string> = {
   subscription: 'Subscription',
 };
 
-export const SuperAdminPage: React.FC = () => {
+const BUSINESS_TYPES = [
+  'Retail',
+  'Wholesale',
+  'Distributor',
+  'Service',
+  'Manufacturing',
+  'Restaurant / Cafe',
+  'Other',
+];
+
+const BUSINESS_CATEGORIES = [
+  'General Store',
+  'Grocery & Supermarket',
+  'Electronics & Mobile',
+  'Apparel & Footwear',
+  'Hardware & Electrical',
+  'Pharmacy & Medical',
+  'Cosmetics & Beauty',
+  'Stationery & Books',
+  'Home & Kitchen',
+  'Other',
+];
+
+interface SuperAdminPageProps {
+  section?: 'companies' | 'groups' | 'users';
+}
+
+export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'companies' }) => {
   const toast = useToast();
-  const [activeSubTab, setActiveSubTab] = useState<'companies' | 'users' | 'groups'>('companies');
+  const [activeSubTab, setActiveSubTab] = useState<'companies' | 'users' | 'groups'>(section);
+
+  useEffect(() => {
+    setActiveSubTab(section);
+  }, [section]);
 
   const [businesses, setBusinesses] = useState<AdminBusinessRecord[]>([]);
   const [groups, setGroups] = useState<UserGroupRecord[]>([]);
@@ -63,7 +95,21 @@ export const SuperAdminPage: React.FC = () => {
   const [compPan, setCompPan] = useState('');
   const [compGstin, setCompGstin] = useState('');
   const [compAddress, setCompAddress] = useState('');
+  const [compCountry, setCompCountry] = useState('');
+  const [compState, setCompState] = useState('');
+  const [compCity, setCompCity] = useState('');
+  const [compPincode, setCompPincode] = useState('');
+  const [compBusinessType, setCompBusinessType] = useState('');
+  const [compBusinessCategory, setCompBusinessCategory] = useState('');
   const [compUserGroupId, setCompUserGroupId] = useState('');
+
+  // Cascading Country / State / City options (3rd-party API)
+  const [countries, setCountries] = useState<string[]>([]);
+  const [statesList, setStatesList] = useState<string[]>([]);
+  const [citiesList, setCitiesList] = useState<string[]>([]);
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingCities, setLoadingCities] = useState(false);
+  const [loadingPincode, setLoadingPincode] = useState(false);
 
   // Create / Edit User Form
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -121,6 +167,81 @@ export const SuperAdminPage: React.FC = () => {
   }, [loadAll]);
 
   useEffect(() => {
+    locationApi
+      .getCountries()
+      .then(setCountries)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!compCountry) {
+      setStatesList([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingStates(true);
+    locationApi
+      .getStates(compCountry)
+      .then((list) => {
+        if (!cancelled) setStatesList(list);
+      })
+      .catch(() => {
+        if (!cancelled) setStatesList([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingStates(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [compCountry]);
+
+  useEffect(() => {
+    const clean = compPincode.trim();
+    if (!/^\d{6}$/.test(clean)) return;
+    let cancelled = false;
+    setLoadingPincode(true);
+    locationApi
+      .lookupPincode(clean)
+      .then((loc) => {
+        if (cancelled || !loc) return;
+        setCompCountry(loc.country);
+        setCompState(loc.state);
+        setCompCity(loc.city);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPincode(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [compPincode]);
+
+  useEffect(() => {
+    if (!compCountry || !compState) {
+      setCitiesList([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCities(true);
+    locationApi
+      .getCities(compCountry, compState)
+      .then((list) => {
+        if (!cancelled) setCitiesList(list);
+      })
+      .catch(() => {
+        if (!cancelled) setCitiesList([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCities(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [compCountry, compState]);
+
+  useEffect(() => {
     if (selectedBusinessId && activeSubTab === 'users') {
       loadUsersForSelected(selectedBusinessId);
     }
@@ -152,6 +273,12 @@ export const SuperAdminPage: React.FC = () => {
     setCompPan('');
     setCompGstin('');
     setCompAddress('');
+    setCompCountry('');
+    setCompState('');
+    setCompCity('');
+    setCompPincode('');
+    setCompBusinessType('');
+    setCompBusinessCategory('');
     setCompUserGroupId('');
     setShowCreateCompany(false);
   };
@@ -165,6 +292,12 @@ export const SuperAdminPage: React.FC = () => {
     setCompPan(b.panNumber || '');
     setCompGstin(b.gstin || '');
     setCompAddress(b.address || '');
+    setCompCountry(b.country || '');
+    setCompState(b.state || '');
+    setCompCity(b.city || '');
+    setCompPincode(b.pincode || '');
+    setCompBusinessType(b.businessType || '');
+    setCompBusinessCategory(b.businessCategory || '');
     setCompUserGroupId(b.userGroupId || '');
     setShowCreateCompany(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -213,6 +346,12 @@ export const SuperAdminPage: React.FC = () => {
           panNumber: compPan,
           gstin: compGstin,
           address: compAddress,
+          country: compCountry,
+          state: compState,
+          city: compCity,
+          pincode: compPincode,
+          businessType: compBusinessType,
+          businessCategory: compBusinessCategory,
           userGroupId: compUserGroupId,
           ...(compPassword ? { password: compPassword } : {}),
         });
@@ -226,6 +365,12 @@ export const SuperAdminPage: React.FC = () => {
           panNumber: compPan,
           gstin: compGstin,
           address: compAddress,
+          country: compCountry,
+          state: compState,
+          city: compCity,
+          pincode: compPincode,
+          businessType: compBusinessType,
+          businessCategory: compBusinessCategory,
           userGroupId: compUserGroupId || undefined,
           trialDays: 14,
         });
@@ -350,9 +495,20 @@ export const SuperAdminPage: React.FC = () => {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold">VND Tech Super Admin — Full Control</h2>
+            <h2 className="text-lg font-bold">
+              Master —{' '}
+              {activeSubTab === 'companies'
+                ? 'Company Management'
+                : activeSubTab === 'groups'
+                ? 'User Group Management'
+                : 'User Management'}
+            </h2>
             <p className="text-xs text-slate-400">
-              Create Companies (14-day Trial), Create Users, Assign User Groups & Manage Subscriptions
+              {activeSubTab === 'companies'
+                ? 'Create and manage company accounts & database schemas'
+                : activeSubTab === 'groups'
+                ? 'Define user groups and screen-level access'
+                : 'Create company users and assign user groups'}
             </p>
           </div>
         </div>
@@ -365,46 +521,6 @@ export const SuperAdminPage: React.FC = () => {
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
-        </button>
-      </div>
-
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-2 bg-white p-1.5 rounded-xl border border-slate-200 w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('companies')}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-            activeSubTab === 'companies'
-              ? 'bg-rose-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Store className="w-3.5 h-3.5" />
-          <span>Companies & Trials ({businesses.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('users')}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-            activeSubTab === 'users'
-              ? 'bg-rose-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          <span>Company Users</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('groups')}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-            activeSubTab === 'groups'
-              ? 'bg-rose-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <KeyRound className="w-3.5 h-3.5" />
-          <span>User Groups ({groups.length})</span>
         </button>
       </div>
 
@@ -519,6 +635,98 @@ export const SuperAdminPage: React.FC = () => {
                 />
                 <select
                   required
+                  value={compCountry}
+                  onChange={(e) => {
+                    setCompCountry(e.target.value);
+                    setCompState('');
+                    setCompCity('');
+                  }}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium"
+                >
+                  <option value="">-- Select Country * --</option>
+                  {countries.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  required
+                  disabled={!compCountry || loadingStates}
+                  value={compState}
+                  onChange={(e) => {
+                    setCompState(e.target.value);
+                    setCompCity('');
+                  }}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  <option value="">
+                    {loadingStates ? 'Loading states...' : '-- Select State * --'}
+                  </option>
+                  {compState && !statesList.includes(compState) && (
+                    <option value={compState}>{compState}</option>
+                  )}
+                  {statesList.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  required
+                  disabled={!compState || loadingCities}
+                  value={compCity}
+                  onChange={(e) => setCompCity(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  <option value="">
+                    {loadingCities ? 'Loading cities...' : '-- Select City * --'}
+                  </option>
+                  {compCity && !citiesList.includes(compCity) && (
+                    <option value={compCity}>{compCity}</option>
+                  )}
+                  {citiesList.map((ct) => (
+                    <option key={ct} value={ct}>
+                      {ct}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  required
+                  value={compBusinessType}
+                  onChange={(e) => setCompBusinessType(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium"
+                >
+                  <option value="">-- Select Business Type * --</option>
+                  {BUSINESS_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  required
+                  value={compBusinessCategory}
+                  onChange={(e) => setCompBusinessCategory(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium"
+                >
+                  <option value="">-- Select Business Category * --</option>
+                  {BUSINESS_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  maxLength={10}
+                  placeholder={loadingPincode ? 'Looking up pincode...' : 'Pincode * (e.g. 624610)'}
+                  value={compPincode}
+                  onChange={(e) => setCompPincode(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg font-mono"
+                />
+                <select
+                  required
                   value={compUserGroupId}
                   onChange={(e) => setCompUserGroupId(e.target.value)}
                   className="p-2.5 border border-slate-300 rounded-lg font-medium"
@@ -593,6 +801,11 @@ export const SuperAdminPage: React.FC = () => {
                       <span>{b.email}</span>
                       <span>Ph: {b.phone}</span>
                       {b.panNumber && <span className="font-mono">PAN: {b.panNumber}</span>}
+                      {(b.city || b.state || b.country) && (
+                        <span>
+                          {[b.city, b.state, b.country].filter(Boolean).join(', ')}
+                        </span>
+                      )}
                       {b.address && <span>Addr: {b.address}</span>}
                       <span className="font-mono text-[11px]">
                         Schema: {b.schemaName || b.businessId}

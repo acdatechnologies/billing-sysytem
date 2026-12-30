@@ -14,6 +14,7 @@ const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ 
 const BillHistoryPage = lazy(() => import('./pages/BillHistoryPage').then((m) => ({ default: m.BillHistoryPage })));
 const SalesReportsPage = lazy(() => import('./pages/SalesReportsPage').then((m) => ({ default: m.SalesReportsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
 const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })));
 import { AppUpdateStatus, NavigationTab, DashboardMetrics, BusinessInfo } from './types';
@@ -167,6 +168,14 @@ export const App: React.FC = () => {
         return <SalesReportsPage />;
       case 'settings':
         return <SettingsPage businessInfo={businessInfo} onRefresh={loadData} />;
+      case 'profile':
+        return (
+          <ProfilePage
+            businessInfo={businessInfo}
+            onRefresh={loadData}
+            onCancel={() => setActiveTab('dashboard')}
+          />
+        );
       case 'subscription':
         return (
           <SubscriptionPage
@@ -176,9 +185,21 @@ export const App: React.FC = () => {
             onRefresh={loadData}
           />
         );
-      case 'admin':
+      case 'master-company':
         return subscription?.isSuperAdmin ? (
-          <SuperAdminPage />
+          <SuperAdminPage section="companies" />
+        ) : (
+          <Dashboard metrics={metrics} onNavigate={setActiveTab} />
+        );
+      case 'master-groups':
+        return subscription?.isSuperAdmin ? (
+          <SuperAdminPage section="groups" />
+        ) : (
+          <Dashboard metrics={metrics} onNavigate={setActiveTab} />
+        );
+      case 'master-users':
+        return subscription?.isSuperAdmin ? (
+          <SuperAdminPage section="users" />
         ) : (
           <Dashboard metrics={metrics} onNavigate={setActiveTab} />
         );
@@ -200,6 +221,7 @@ export const App: React.FC = () => {
         isWebMode={isWebMode}
         onLogout={handleLogout}
         subscription={subscription}
+        businessName={businessInfo?.name}
       />
 
       {/* Main Content Area */}
@@ -212,6 +234,7 @@ export const App: React.FC = () => {
           onRefresh={loadData}
           isRefreshing={isRefreshing}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+          onOpenProfile={() => setActiveTab('profile')}
         />
 
         {/* One-Click Desktop Auto-Update Banner */}
