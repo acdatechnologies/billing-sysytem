@@ -3,12 +3,15 @@ import mongoose from 'mongoose';
 const businessSchema = new mongoose.Schema(
   {
     businessId: { type: String, required: true, unique: true, index: true },
+    schemaName: { type: String, default: '' },
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, index: true },
     passwordHash: { type: String, required: true },
     phone: { type: String, required: true },
+    panNumber: { type: String, default: '' },
     gstin: { type: String },
     address: { type: String },
+    userGroupId: { type: String, default: '' },
     state: { type: String, default: 'Tamil Nadu' },
     stateCode: { type: String, default: '33' },
     website: { type: String, default: 'vndtech.in' },

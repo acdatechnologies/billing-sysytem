@@ -25,10 +25,13 @@ export interface SubscriptionStatus {
 
 export interface AdminBusinessRecord {
   businessId: string;
+  schemaName?: string;
   name: string;
   email: string;
   phone: string;
+  panNumber?: string;
   gstin?: string;
+  userGroupId?: string;
   plan: 'TRIAL' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
   planStatus: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
   effectiveStatus: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
@@ -80,8 +83,10 @@ export const subscriptionApi = {
     email: string;
     password: string;
     phone: string;
+    panNumber?: string;
     gstin?: string;
     address?: string;
+    userGroupId?: string;
     trialDays?: number;
   }): Promise<AdminBusinessRecord> {
     const res = await restRequest<{ success: boolean; business: AdminBusinessRecord }>(

@@ -52,7 +52,9 @@ export const SuperAdminPage: React.FC = () => {
   const [compEmail, setCompEmail] = useState('');
   const [compPassword, setCompPassword] = useState('');
   const [compPhone, setCompPhone] = useState('');
+  const [compPan, setCompPan] = useState('');
   const [compGstin, setCompGstin] = useState('');
+  const [compUserGroupId, setCompUserGroupId] = useState('');
 
   // Create User Form
   const [userName, setUserName] = useState('');
@@ -83,6 +85,9 @@ export const SuperAdminPage: React.FC = () => {
       }
       if (!userGroupId && grpRes.groups.length > 0) {
         setUserGroupId(grpRes.groups[0].groupId);
+      }
+      if (!compUserGroupId && grpRes.groups.length > 0) {
+        setCompUserGroupId(grpRes.groups[0].groupId);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load admin data.');
@@ -136,7 +141,9 @@ export const SuperAdminPage: React.FC = () => {
         email: compEmail,
         password: compPassword,
         phone: compPhone,
+        panNumber: compPan,
         gstin: compGstin,
+        userGroupId: compUserGroupId || undefined,
         trialDays: 14,
       });
       toast.success('Company created with 14-day Free Trial!');
@@ -144,6 +151,7 @@ export const SuperAdminPage: React.FC = () => {
       setCompEmail('');
       setCompPassword('');
       setCompPhone('');
+      setCompPan('');
       setCompGstin('');
       setShowCreateCompany(false);
       await loadAll();
@@ -369,14 +377,34 @@ export const SuperAdminPage: React.FC = () => {
                   className="p-2.5 border border-slate-300 rounded-lg"
                 />
                 <input
+                  required
+                  placeholder="PAN Card Number * (e.g. ABCDE1234F)"
+                  maxLength={10}
+                  value={compPan}
+                  onChange={(e) => setCompPan(e.target.value.toUpperCase())}
+                  className="p-2.5 border border-slate-300 rounded-lg uppercase"
+                />
+                <input
                   placeholder="GSTIN (Optional)"
                   value={compGstin}
                   onChange={(e) => setCompGstin(e.target.value.toUpperCase())}
                   className="p-2.5 border border-slate-300 rounded-lg"
                 />
+                <select
+                  value={compUserGroupId}
+                  onChange={(e) => setCompUserGroupId(e.target.value)}
+                  className="p-2.5 border border-slate-300 rounded-lg font-medium"
+                >
+                  <option value="">-- Select User Group (Screen Access) --</option>
+                  {groups.map((g) => (
+                    <option key={g.groupId} value={g.groupId}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="submit"
-                  className="p-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg"
+                  className="p-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg sm:col-span-2 lg:col-span-3"
                 >
                   Create Company
                 </button>
@@ -420,7 +448,10 @@ export const SuperAdminPage: React.FC = () => {
                     <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
                       <span>{b.email}</span>
                       <span>Ph: {b.phone}</span>
-                      <span className="font-mono text-[11px]">ID: {b.businessId}</span>
+                      {b.panNumber && <span className="font-mono">PAN: {b.panNumber}</span>}
+                      <span className="font-mono text-[11px]">
+                        Schema: {b.schemaName || b.businessId}
+                      </span>
                       <span className="flex items-center gap-1 text-slate-700 font-medium">
                         <Clock className="w-3 h-3 text-slate-400" />
                         {b.plan === 'LIFETIME' || b.isSuperAdmin
@@ -432,48 +463,6 @@ export const SuperAdminPage: React.FC = () => {
 
                   {!b.isSuperAdmin && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          handlePlanAction(
-                            b.businessId,
-                            { plan: 'MONTHLY', extendDays: 30 },
-                            `Extended ${b.name} by 30 days (Monthly)`
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold disabled:opacity-50"
-                      >
-                        +30 Days
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          handlePlanAction(
-                            b.businessId,
-                            { plan: 'YEARLY', extendDays: 365 },
-                            `Extended ${b.name} by 365 days (Yearly)`
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold disabled:opacity-50"
-                      >
-                        +1 Year
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          handlePlanAction(
-                            b.businessId,
-                            { plan: 'LIFETIME', planStatus: 'ACTIVE', isActive: true },
-                            `Activated Lifetime plan for ${b.name}`
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-semibold disabled:opacity-50"
-                      >
-                        Lifetime
-                      </button>
                       {b.effectiveStatus === 'SUSPENDED' ? (
                         <button
                           type="button"

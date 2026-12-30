@@ -72,38 +72,55 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
+    final panCtrl = TextEditingController();
+    String? selectedGrp = _groups.isNotEmpty ? (_groups.first as Map<String, dynamic>)['groupId']?.toString() : null;
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create Company (14-Day Trial)'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Company Name *')),
-              TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email *')),
-              TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password *')),
-              TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone *')),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Create Company (14-Day Trial)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Company Name *')),
+                TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email *')),
+                TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password *')),
+                TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone *')),
+                TextField(controller: panCtrl, decoration: const InputDecoration(labelText: 'PAN Card Number *')),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedGrp,
+                  decoration: const InputDecoration(labelText: 'User Group (Screens)'),
+                  items: _groups.map((g) {
+                    final m = g as Map<String, dynamic>;
+                    return DropdownMenuItem(value: m['groupId'].toString(), child: Text(m['name'].toString()));
+                  }).toList(),
+                  onChanged: (v) => setDlgState(() => selectedGrp = v),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                await ApiClient.adminCreateCompany({
+                  'name': nameCtrl.text,
+                  'email': emailCtrl.text,
+                  'password': passCtrl.text,
+                  'phone': phoneCtrl.text,
+                  'panNumber': panCtrl.text.toUpperCase(),
+                  if (selectedGrp != null) 'userGroupId': selectedGrp,
+                  'trialDays': 14,
+                });
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+              child: const Text('Create'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              await ApiClient.adminCreateCompany({
-                'name': nameCtrl.text,
-                'email': emailCtrl.text,
-                'password': passCtrl.text,
-                'phone': phoneCtrl.text,
-                'trialDays': 14,
-              });
-              if (ctx.mounted) Navigator.pop(ctx, true);
-            },
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
     if (ok == true) _load();
@@ -234,29 +251,13 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                                 ),
                                 Text('${b['email']} • Ph: ${b['phone']}',
                                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                Text('ID: ${b['businessId']} • ${isAdmin ? 'Admin' : '$days days left'}',
+                                Text('Schema: ${b['schemaName'] ?? b['businessId']} • ${isAdmin ? 'Admin' : '$days days left'}',
                                     style: const TextStyle(fontSize: 11, color: Colors.black54)),
                                 if (!isAdmin) ...[
                                   const SizedBox(height: 8),
                                   Wrap(
                                     spacing: 8,
                                     children: [
-                                      OutlinedButton(
-                                        onPressed: () => _updatePlan(
-                                          b['businessId'].toString(),
-                                          {'plan': 'MONTHLY', 'extendDays': 30},
-                                          'Extended +30 days',
-                                        ),
-                                        child: const Text('+30 Days'),
-                                      ),
-                                      OutlinedButton(
-                                        onPressed: () => _updatePlan(
-                                          b['businessId'].toString(),
-                                          {'plan': 'YEARLY', 'extendDays': 365},
-                                          'Extended +1 Year',
-                                        ),
-                                        child: const Text('+1 Year'),
-                                      ),
                                       OutlinedButton(
                                         onPressed: () => _updatePlan(
                                           b['businessId'].toString(),

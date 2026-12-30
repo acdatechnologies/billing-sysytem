@@ -84,11 +84,19 @@ export async function login(req, res, next) {
         return res.status(401).json({ error: 'Invalid email or password.' });
       }
 
+      let companyAllowedScreens = ALL_SCREEN_KEYS;
+      if (!isSuperAdminBusiness(business) && business.userGroupId) {
+        const grp = await UserGroup.findOne({ groupId: business.userGroupId });
+        if (grp && grp.isActive && grp.allowedScreens?.length) {
+          companyAllowedScreens = grp.allowedScreens;
+        }
+      }
+
       const token = jwt.sign(
         {
           businessId: business.businessId,
           email: business.email,
-          allowedScreens: ALL_SCREEN_KEYS,
+          allowedScreens: companyAllowedScreens,
         },
         JWT_SECRET,
         { expiresIn: '90d' }
@@ -97,14 +105,17 @@ export async function login(req, res, next) {
       return res.json({
         message: 'Authentication successful.',
         token,
-        allowedScreens: ALL_SCREEN_KEYS,
+        allowedScreens: companyAllowedScreens,
         isSuperAdmin: isSuperAdminBusiness(business),
         business: {
           businessId: business.businessId,
+          schemaName: business.schemaName || '',
           name: business.name,
           email: business.email,
           phone: business.phone,
+          panNumber: business.panNumber || '',
           gstin: business.gstin,
+          userGroupId: business.userGroupId || '',
           plan: business.plan,
           planStatus: business.planStatus,
           subscriptionEndsAt: business.subscriptionEndsAt,
@@ -199,6 +210,11 @@ export async function getProfile(req, res, next) {
         }
       } else if (req.allowedScreens) {
         allowedScreens = req.allowedScreens;
+      }
+    } else if (!isSuperAdminBusiness(business) && business.userGroupId) {
+      const grp = await UserGroup.findOne({ groupId: business.userGroupId });
+      if (grp && grp.isActive && grp.allowedScreens?.length) {
+        allowedScreens = grp.allowedScreens;
       }
     }
 

@@ -46,6 +46,12 @@ export async function getSubscriptionStatus(req, res, next) {
         allowedScreens = req.allowedScreens;
         userGroupName = 'Staff';
       }
+    } else if (!isSuperAdmin && business.userGroupId) {
+      const grp = await UserGroup.findOne({ groupId: business.userGroupId });
+      if (grp && grp.isActive && grp.allowedScreens?.length) {
+        allowedScreens = grp.allowedScreens;
+        userGroupName = grp.name;
+      }
     }
 
     let effectiveStatus = business.planStatus || 'ACTIVE';
@@ -171,7 +177,17 @@ export async function updateBusinessSubscription(req, res, next) {
 // Super Admin: Create a new Company (starts with 14-day Free Trial)
 export async function createCompanyByAdmin(req, res, next) {
   try {
-    const { name, email, password, phone, gstin, address, trialDays = 14 } = req.body;
+    const {
+      name,
+      email,
+      password,
+      phone,
+      panNumber,
+      gstin,
+      address,
+      userGroupId,
+      trialDays = 14,
+    } = req.body;
     if (!name || !email || !password || !phone) {
       return res.status(400).json({ error: 'Name, email, password and phone are required.' });
     }
@@ -185,17 +201,26 @@ export async function createCompanyByAdmin(req, res, next) {
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
-    const businessId = `biz_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const cleanSlug = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'company';
+    const schemaName = `${cleanSlug}_${Date.now().toString().slice(-4)}`;
+    const businessId = `biz_${schemaName}`;
     const endsAt = new Date(Date.now() + Number(trialDays || 14) * 24 * 60 * 60 * 1000);
 
     const business = new Business({
       businessId,
+      schemaName,
       name: name.trim(),
       email: normalizedEmail,
       passwordHash,
       phone: phone.trim(),
+      panNumber: (panNumber || '').trim().toUpperCase(),
       gstin: (gstin || '').trim().toUpperCase(),
       address: (address || '').trim(),
+      userGroupId: (userGroupId || '').trim(),
       plan: 'TRIAL',
       planStatus: 'ACTIVE',
       subscriptionEndsAt: endsAt,
@@ -205,12 +230,15 @@ export async function createCompanyByAdmin(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `Company created with ${trialDays}-day free trial.`,
+      message: `Company "${business.name}" created with ${trialDays}-day free trial.`,
       business: {
         businessId: business.businessId,
+        schemaName: business.schemaName,
         name: business.name,
         email: business.email,
         phone: business.phone,
+        panNumber: business.panNumber,
+        userGroupId: business.userGroupId,
         plan: business.plan,
         planStatus: business.planStatus,
         subscriptionEndsAt: business.subscriptionEndsAt,
