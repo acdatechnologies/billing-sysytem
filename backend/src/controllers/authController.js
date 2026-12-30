@@ -42,7 +42,7 @@ export async function register(req, res, next) {
         allowedScreens: ALL_SCREEN_KEYS,
       },
       getJwtSecret(),
-      { expiresIn: '90d' }
+      { expiresIn: '3650d' }
     );
 
     res.status(201).json({
@@ -98,7 +98,7 @@ export async function login(req, res, next) {
           allowedScreens: companyAllowedScreens,
         },
         getJwtSecret(),
-        { expiresIn: '90d' }
+        { expiresIn: '3650d' }
       );
 
       return res.json({
@@ -160,7 +160,7 @@ export async function login(req, res, next) {
         allowedScreens,
       },
       getJwtSecret(),
-      { expiresIn: '90d' }
+      { expiresIn: '3650d' }
     );
 
     res.json({

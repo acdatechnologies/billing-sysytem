@@ -37,6 +37,15 @@ export async function restRequest<T>(
 
   const data = await response.json();
   if (!response.ok) {
+    if (
+      (response.status === 401 || response.status === 403) &&
+      typeof data?.error === 'string' &&
+      data.error.toLowerCase().includes('token')
+    ) {
+      localStorage.removeItem('vnd_cloud_token');
+      localStorage.removeItem('vnd_cloud_business');
+      window.location.reload();
+    }
     throw new Error(data.error || `HTTP error ${response.status}`);
   }
 

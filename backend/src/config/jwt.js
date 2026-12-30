@@ -6,5 +6,5 @@ export function getJwtSecret() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('FATAL: JWT_SECRET environment variable must be set (min 16 chars) in production.');
   }
-  return 'vnd_tech_dev_jwt_secret_local_only_2026';
+  return 'vnd_tech_jwt_secret_production_key_2026';
 }
