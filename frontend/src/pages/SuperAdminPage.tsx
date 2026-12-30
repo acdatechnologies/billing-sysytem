@@ -11,6 +11,7 @@ import {
   Plus,
   KeyRound,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 import {
   AdminBusinessRecord,
@@ -60,7 +61,8 @@ export const SuperAdminPage: React.FC = () => {
   const [userPhone, setUserPhone] = useState('');
   const [userGroupId, setUserGroupId] = useState('');
 
-  // Create User Group Form
+  // Create / Edit User Group Form
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupName, setGroupName] = useState('');
   const [groupDesc, setGroupDesc] = useState('');
   const [groupScreens, setGroupScreens] = useState<string[]>(['dashboard', 'billing', 'history']);
@@ -172,22 +174,48 @@ export const SuperAdminPage: React.FC = () => {
     }
   };
 
-  const handleCreateGroup = async (e: React.FormEvent) => {
+  const resetGroupForm = () => {
+    setEditingGroupId(null);
+    setGroupName('');
+    setGroupDesc('');
+    setGroupScreens(['dashboard', 'billing', 'history']);
+  };
+
+  const handleSaveGroup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (groupScreens.length === 0) {
+      toast.error('Select at least one screen.');
+      return;
+    }
     try {
-      await subscriptionApi.createUserGroup({
-        name: groupName,
-        description: groupDesc,
-        allowedScreens: groupScreens,
-      });
-      toast.success('User Group created!');
-      setGroupName('');
-      setGroupDesc('');
-      setGroupScreens(['dashboard', 'billing', 'history']);
+      if (editingGroupId) {
+        await subscriptionApi.updateUserGroup(editingGroupId, {
+          name: groupName,
+          description: groupDesc,
+          allowedScreens: groupScreens,
+        });
+        toast.success('User Group updated!');
+      } else {
+        await subscriptionApi.createUserGroup({
+          name: groupName,
+          description: groupDesc,
+          allowedScreens: groupScreens,
+        });
+        toast.success('User Group created!');
+      }
+      resetGroupForm();
       await loadAll();
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to create user group.');
+      toast.error(err?.message || 'Failed to save user group.');
     }
+  };
+
+  const handleEditGroupClick = (g: UserGroupRecord) => {
+    setEditingGroupId(g.groupId);
+    setGroupName(g.name);
+    setGroupDesc(g.description || '');
+    setGroupScreens(g.allowedScreens || []);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const toggleGroupScreen = (screen: string) => {
@@ -618,12 +646,27 @@ export const SuperAdminPage: React.FC = () => {
       {activeSubTab === 'groups' && (
         <div className="space-y-4">
           <form
-            onSubmit={handleCreateGroup}
-            className="bg-white p-5 rounded-xl border border-slate-200 space-y-4"
+            onSubmit={handleSaveGroup}
+            className={`bg-white p-5 rounded-xl border space-y-4 ${
+              editingGroupId ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'
+            }`}
           >
-            <h3 className="text-sm font-bold text-slate-800">
-              Create User Group (Choose Which Screens They Can Access)
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-800">
+                {editingGroupId
+                  ? `Edit User Group (${editingGroupId})`
+                  : 'Create User Group (Choose Which Screens They Can Access)'}
+              </h3>
+              {editingGroupId && (
+                <button
+                  type="button"
+                  onClick={resetGroupForm}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <input
                 required
@@ -663,12 +706,23 @@ export const SuperAdminPage: React.FC = () => {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg"
-            >
-              + Create User Group
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg"
+              >
+                {editingGroupId ? 'Save Changes' : '+ Create User Group'}
+              </button>
+              {editingGroupId && (
+                <button
+                  type="button"
+                  onClick={resetGroupForm}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -676,12 +730,21 @@ export const SuperAdminPage: React.FC = () => {
               <div key={g.groupId} className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="font-bold text-sm text-slate-900">{g.name}</h4>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono text-slate-400">{g.groupId}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono text-slate-400 mr-1">{g.groupId}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleEditGroupClick(g)}
+                      className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                      title="Edit Group"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={async () => {
                         await subscriptionApi.deleteUserGroup(g.groupId);
+                        if (editingGroupId === g.groupId) resetGroupForm();
                         toast.success(`Deleted group "${g.name}"`);
                         await loadAll();
                       }}
