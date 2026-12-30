@@ -1,4 +1,7 @@
+import bcrypt from 'bcryptjs';
 import { Business } from '../models/Business.js';
+import { User } from '../models/User.js';
+import { UserGroup, ALL_SCREEN_KEYS } from '../models/UserGroup.js';
 import { isSuperAdminBusiness } from '../middleware/subscription.js';
 
 export const SUBSCRIPTION_PLANS = [
@@ -27,7 +30,23 @@ export async function getSubscriptionStatus(req, res, next) {
 
     const now = Date.now();
     const endsAt = business.subscriptionEndsAt ? new Date(business.subscriptionEndsAt).getTime() : null;
-    const isSuperAdmin = isSuperAdminBusiness(business);
+    const isSuperAdmin = !req.userId && isSuperAdminBusiness(business);
+
+    let allowedScreens = ALL_SCREEN_KEYS;
+    let userGroupName = isSuperAdmin ? 'Super Admin' : 'Owner';
+    if (req.userId) {
+      const user = await User.findOne({ userId: req.userId }).select('-passwordHash');
+      if (user?.userGroupId) {
+        const grp = await UserGroup.findOne({ groupId: user.userGroupId });
+        if (grp && grp.isActive && grp.allowedScreens?.length) {
+          allowedScreens = grp.allowedScreens;
+          userGroupName = grp.name;
+        }
+      } else if (Array.isArray(req.allowedScreens)) {
+        allowedScreens = req.allowedScreens;
+        userGroupName = 'Staff';
+      }
+    }
 
     let effectiveStatus = business.planStatus || 'ACTIVE';
     if (!business.isActive) {
@@ -54,6 +73,9 @@ export async function getSubscriptionStatus(req, res, next) {
         subscriptionEndsAt: business.subscriptionEndsAt,
         daysRemaining,
         isSuperAdmin,
+        allowedScreens,
+        userGroupName,
+        allScreens: ALL_SCREEN_KEYS,
         plans: SUBSCRIPTION_PLANS,
       },
     });
@@ -141,6 +163,246 @@ export async function updateBusinessSubscription(req, res, next) {
         subscriptionEndsAt: business.subscriptionEndsAt,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Create a new Company (starts with 14-day Free Trial)
+export async function createCompanyByAdmin(req, res, next) {
+  try {
+    const { name, email, password, phone, gstin, address, trialDays = 14 } = req.body;
+    if (!name || !email || !password || !phone) {
+      return res.status(400).json({ error: 'Name, email, password and phone are required.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const existingBiz = await Business.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingBiz || existingUser) {
+      return res.status(409).json({ error: 'An account with this email already exists.' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+    const businessId = `biz_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const endsAt = new Date(Date.now() + Number(trialDays || 14) * 24 * 60 * 60 * 1000);
+
+    const business = new Business({
+      businessId,
+      name: name.trim(),
+      email: normalizedEmail,
+      passwordHash,
+      phone: phone.trim(),
+      gstin: (gstin || '').trim().toUpperCase(),
+      address: (address || '').trim(),
+      plan: 'TRIAL',
+      planStatus: 'ACTIVE',
+      subscriptionEndsAt: endsAt,
+      isActive: true,
+    });
+    await business.save();
+
+    res.status(201).json({
+      success: true,
+      message: `Company created with ${trialDays}-day free trial.`,
+      business: {
+        businessId: business.businessId,
+        name: business.name,
+        email: business.email,
+        phone: business.phone,
+        plan: business.plan,
+        planStatus: business.planStatus,
+        subscriptionEndsAt: business.subscriptionEndsAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: List Users for a Company
+export async function listCompanyUsers(req, res, next) {
+  try {
+    const { businessId } = req.params;
+    const users = await User.find({ businessId }).select('-passwordHash').sort({ createdAt: -1 }).lean();
+    const groups = await UserGroup.find({}).lean();
+    const groupMap = new Map(groups.map((g) => [g.groupId, g]));
+
+    const enriched = users.map((u) => ({
+      ...u,
+      userGroupName: groupMap.get(u.userGroupId)?.name || 'Default Staff',
+      allowedScreens: groupMap.get(u.userGroupId)?.allowedScreens || ['dashboard', 'billing', 'history'],
+    }));
+
+    res.json({ success: true, users: enriched });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Create a User inside a Company
+export async function createCompanyUser(req, res, next) {
+  try {
+    const { businessId } = req.params;
+    const { name, email, password, phone, userGroupId } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: 'Name, email, and password are required.' });
+    }
+
+    const company = await Business.findOne({ businessId });
+    if (!company) {
+      return res.status(404).json({ error: 'Company not found.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const existingBiz = await Business.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingBiz || existingUser) {
+      return res.status(409).json({ error: 'Email is already in use.' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+    const userId = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const user = new User({
+      userId,
+      businessId,
+      name: name.trim(),
+      email: normalizedEmail,
+      passwordHash,
+      phone: (phone || '').trim(),
+      userGroupId: userGroupId || '',
+      isActive: true,
+    });
+    await user.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'User created successfully.',
+      user: {
+        userId: user.userId,
+        businessId: user.businessId,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        userGroupId: user.userGroupId,
+        isActive: user.isActive,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Update User's Group or Active status
+export async function updateCompanyUser(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const { userGroupId, isActive, name, phone } = req.body;
+
+    const updates = {};
+    if (userGroupId !== undefined) updates.userGroupId = userGroupId;
+    if (typeof isActive === 'boolean') updates.isActive = isActive;
+    if (name !== undefined) updates.name = name.trim();
+    if (phone !== undefined) updates.phone = phone.trim();
+
+    const user = await User.findOneAndUpdate({ userId }, { $set: updates }, { new: true }).select(
+      '-passwordHash'
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ success: true, user });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: List User Groups (auto-seed 3 helpful defaults if empty)
+export async function listUserGroups(req, res, next) {
+  try {
+    let groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
+    if (groups.length === 0) {
+      const defaults = [
+        {
+          groupId: 'grp_owner',
+          businessId: 'GLOBAL',
+          name: 'Shop Owner (All Screens)',
+          description: 'Full access to all billing, stock, reports, and settings',
+          allowedScreens: ALL_SCREEN_KEYS,
+        },
+        {
+          groupId: 'grp_cashier',
+          businessId: 'GLOBAL',
+          name: 'Billing Cashier',
+          description: 'New Billing, Bill History, and Customers only',
+          allowedScreens: ['dashboard', 'billing', 'customers', 'history'],
+        },
+        {
+          groupId: 'grp_inventory',
+          businessId: 'GLOBAL',
+          name: 'Inventory Manager',
+          description: 'Products, Inventory Stock, and Dashboard',
+          allowedScreens: ['dashboard', 'products', 'inventory'],
+        },
+      ];
+      await UserGroup.insertMany(defaults);
+      groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
+    }
+
+    res.json({ success: true, groups, allScreens: ALL_SCREEN_KEYS });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Create User Group with custom allowedScreens
+export async function createUserGroup(req, res, next) {
+  try {
+    const { name, description, allowedScreens, businessId } = req.body;
+    if (!name || !Array.isArray(allowedScreens) || allowedScreens.length === 0) {
+      return res.status(400).json({ error: 'Group name and at least one screen are required.' });
+    }
+
+    const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const group = new UserGroup({
+      groupId,
+      businessId: businessId || 'GLOBAL',
+      name: name.trim(),
+      description: (description || '').trim(),
+      allowedScreens: allowedScreens.filter((s) => ALL_SCREEN_KEYS.includes(s)),
+      isActive: true,
+    });
+    await group.save();
+
+    res.status(201).json({ success: true, group });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Super Admin: Update User Group screens
+export async function updateUserGroup(req, res, next) {
+  try {
+    const { groupId } = req.params;
+    const { name, description, allowedScreens, isActive } = req.body;
+
+    const updates = {};
+    if (name !== undefined) updates.name = name.trim();
+    if (description !== undefined) updates.description = description.trim();
+    if (Array.isArray(allowedScreens)) {
+      updates.allowedScreens = allowedScreens.filter((s) => ALL_SCREEN_KEYS.includes(s));
+    }
+    if (typeof isActive === 'boolean') updates.isActive = isActive;
+
+    const group = await UserGroup.findOneAndUpdate({ groupId }, { $set: updates }, { new: true });
+    if (!group) {
+      return res.status(404).json({ error: 'User group not found.' });
+    }
+    res.json({ success: true, group });
   } catch (err) {
     next(err);
   }

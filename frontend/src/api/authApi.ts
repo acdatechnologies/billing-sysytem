@@ -3,12 +3,24 @@ import { restRequest } from './apiClient';
 export interface AuthResponse {
   message: string;
   token: string;
+  allowedScreens?: string[];
+  isSuperAdmin?: boolean;
+  user?: {
+    userId: string;
+    name: string;
+    email: string;
+    userGroupId?: string;
+    userGroupName?: string;
+  };
   business: {
     businessId: string;
     name: string;
     email: string;
     phone: string;
     gstin?: string;
+    plan?: string;
+    planStatus?: string;
+    subscriptionEndsAt?: string;
   };
 }
 

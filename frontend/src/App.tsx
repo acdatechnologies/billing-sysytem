@@ -13,6 +13,7 @@ import { SalesReportsPage } from './pages/SalesReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SuperAdminPage } from './pages/SuperAdminPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
 import { SubscriptionLockedModal } from './components/SubscriptionLockedModal';
 import { AppUpdateStatus, NavigationTab, DashboardMetrics, BusinessInfo } from './types';
 import { dashboardApi } from './api/dashboardApi';
@@ -80,7 +81,16 @@ export const App: React.FC = () => {
     try {
       if (isWebMode) {
         const subStatus = await subscriptionApi.getStatus().catch(() => null);
-        if (subStatus) setSubscription(subStatus);
+        if (subStatus) {
+          setSubscription(subStatus);
+          if (
+            !subStatus.isSuperAdmin &&
+            subStatus.allowedScreens?.length &&
+            !subStatus.allowedScreens.includes(activeTab)
+          ) {
+            setActiveTab(subStatus.allowedScreens[0] as NavigationTab);
+          }
+        }
       }
       const [dashMetrics, bizInfo] = await Promise.all([
         dashboardApi.getDashboardMetrics(),
@@ -148,6 +158,8 @@ export const App: React.FC = () => {
         return <SalesReportsPage />;
       case 'settings':
         return <SettingsPage businessInfo={businessInfo} onRefresh={loadData} />;
+      case 'subscription':
+        return <SubscriptionPage subscription={subscription} onRefresh={loadData} />;
       case 'admin':
         return subscription?.isSuperAdmin ? (
           <SuperAdminPage />
@@ -310,6 +322,7 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onOpenMenu={() => setIsMobileMenuOpen(true)}
+        allowedScreens={subscription?.isSuperAdmin ? undefined : subscription?.allowedScreens}
       />
     </div>
   );

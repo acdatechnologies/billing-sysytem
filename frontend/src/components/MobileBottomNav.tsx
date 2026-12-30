@@ -12,14 +12,16 @@ interface MobileBottomNavProps {
   activeTab: NavigationTab;
   onTabChange: (tab: NavigationTab) => void;
   onOpenMenu: () => void;
+  allowedScreens?: string[];
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   onTabChange,
   onOpenMenu,
+  allowedScreens,
 }) => {
-  const navItems: {
+  const allNavItems: {
     id: NavigationTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -30,7 +32,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     { id: 'history', label: 'History', icon: History },
   ];
 
-  const isMoreActive = ['inventory', 'customers', 'reports', 'settings'].includes(activeTab);
+  const navItems = allowedScreens?.length
+    ? allNavItems.filter((item) => allowedScreens.includes(item.id))
+    : allNavItems;
+
+  const isMoreActive = ['inventory', 'customers', 'reports', 'settings', 'subscription', 'admin'].includes(activeTab);
 
   return (
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">

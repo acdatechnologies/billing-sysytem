@@ -30,13 +30,13 @@ import { Pagination, DateRangeFilter, useTablePagination, useToast } from '../co
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { generateUniqueBarcode, renderBarcodeSvgMarkup } from '../utils/barcodeUtils';
 
-const COMMON_UNITS = ['PCS', 'MTR', 'SET', 'BOX', 'ROLL', 'PKT', 'DOZ'];
+const COMMON_UNITS = ['PCS', 'KG', 'GM', 'LTR', 'ML', 'BOX', 'PKT', 'SET', 'DOZ', 'MTR', 'ROLL'];
 const COMMON_GST_RATES = [0, 5, 12, 18, 28];
 
-const TEXTILE_SIZES = ['Free Size', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40', '42', 'Unstitched'];
-const TEXTILE_COLORS = ['White', 'Black', 'Navy Blue', 'Maroon', 'Red', 'Sky Blue', 'Pink', 'Green', 'Yellow', 'Grey', 'Cream', 'Multi'];
-const TEXTILE_FABRICS = ['Cotton', 'Pure Silk', 'Art Silk', 'Linen', 'Rayon', 'Polyester', 'Denim', 'Georgette', 'Chiffon', 'Banarasi', 'Satin', 'Handloom'];
-const TEXTILE_GENDERS = ["Men's Wear", "Women's Wear", "Boys", "Girls", "Kids / Baby", "Unisex", "Home Textiles"];
+const TEXTILE_SIZES = ['Standard', 'Small', 'Medium', 'Large', 'XL', '250g', '500g', '1 Kg', '500ml', '1 Ltr', 'Pack of 2', 'Pack of 6'];
+const TEXTILE_COLORS = ['Black', 'White', 'Blue', 'Red', 'Green', 'Grey', 'Silver', 'Gold', 'Multi'];
+const TEXTILE_FABRICS = ['Standard', 'Cotton', 'Plastic', 'Steel', 'Glass', 'Organic', 'Digital', 'Heavy Duty'];
+const TEXTILE_GENDERS = ['General', 'Grocery', 'Electronics', 'Apparel', 'Hardware', 'Pharmacy', 'Cosmetics', 'Stationery'];
 
 export const ProductsPage: React.FC = () => {
   const toast = useToast();
@@ -206,7 +206,7 @@ export const ProductsPage: React.FC = () => {
       size: '',
       color: '',
       fabric: '',
-      gender: "Men's Wear",
+      gender: '',
       brand: '',
       rack_location: '',
       purchase_price: 0,
@@ -600,10 +600,10 @@ export const ProductsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Textile & Garment Specifications */}
+            {/* Optional Product Attributes */}
             <div className="pt-4 border-t border-slate-100">
               <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
-                Textile & Garment Specifications
+                Product Attributes (Optional)
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1157,7 +1157,7 @@ export const ProductsPage: React.FC = () => {
             className="flex items-center gap-1.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 active:from-red-800 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-sm shadow-red-600/30 transition-all ml-auto md:ml-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Garment</span>
+            <span>Add Product</span>
           </button>
         </div>
       </div>
@@ -1327,7 +1327,7 @@ export const ProductsPage: React.FC = () => {
           onPageChange={setCurrentPage}
           onPageSizeChange={setPageSize}
           pageSizeOptions={[10, 25, 50, 100]}
-          itemName="garments"
+          itemName="products"
         />
       </div>
 

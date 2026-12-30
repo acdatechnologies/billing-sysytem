@@ -11,6 +11,7 @@ import {
   X,
   LogOut,
   ShieldCheck,
+  Crown,
 } from 'lucide-react';
 import { NavigationTab } from '../types';
 import { SubscriptionStatus } from '../api/subscriptionApi';
@@ -37,7 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   subscription,
 }) => {
-  const menuItems: { id: NavigationTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
+  const allMenuItems: { id: NavigationTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'billing', label: 'New Billing', icon: Receipt },
     { id: 'products', label: 'Products', icon: Package },
@@ -47,10 +48,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'history', label: 'Bill History', icon: History },
     { id: 'reports', label: 'Sales Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
+    ...(isWebMode ? [{ id: 'subscription' as NavigationTab, label: 'Subscription', icon: Crown }] : []),
     ...(subscription?.isSuperAdmin
       ? [{ id: 'admin' as NavigationTab, label: 'Super Admin', icon: ShieldCheck }]
       : []),
   ];
+
+  const allowed = subscription?.allowedScreens;
+  const menuItems = allMenuItems.filter((item) => {
+    if (item.id === 'admin') return Boolean(subscription?.isSuperAdmin);
+    if (!isWebMode || !allowed || allowed.length === 0 || subscription?.isSuperAdmin) return true;
+    return allowed.includes(item.id);
+  });
 
   const handleSelect = (tab: NavigationTab) => {
     onTabChange(tab);

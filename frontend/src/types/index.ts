@@ -8,6 +8,7 @@ export type NavigationTab =
   | 'history'
   | 'reports'
   | 'settings'
+  | 'subscription'
   | 'admin';
 
 export interface BusinessInfo {

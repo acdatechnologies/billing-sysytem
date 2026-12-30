@@ -15,13 +15,13 @@ interface ProductModalProps {
   onCategoryCreated: (category: ProductCategory) => void;
 }
 
-const COMMON_UNITS = ['PCS', 'MTR', 'SET', 'BOX', 'ROLL', 'PKT', 'DOZ'];
+const COMMON_UNITS = ['PCS', 'KG', 'GM', 'LTR', 'ML', 'BOX', 'PKT', 'SET', 'DOZ', 'MTR', 'ROLL'];
 const COMMON_GST_RATES = [0, 5, 12, 18, 28];
 
-const TEXTILE_SIZES = ['Free Size', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40', '42', 'Unstitched'];
-const TEXTILE_COLORS = ['White', 'Black', 'Navy Blue', 'Maroon', 'Red', 'Sky Blue', 'Pink', 'Green', 'Yellow', 'Grey', 'Cream', 'Multi'];
-const TEXTILE_FABRICS = ['Cotton', 'Pure Silk', 'Art Silk', 'Linen', 'Rayon', 'Polyester', 'Denim', 'Georgette', 'Chiffon', 'Banarasi', 'Satin', 'Handloom'];
-const TEXTILE_GENDERS = ["Men's Wear", "Women's Wear", "Boys", "Girls", "Kids / Baby", "Unisex", "Home Textiles"];
+const COMMON_VARIANTS = ['Standard', 'Small', 'Medium', 'Large', 'XL', '250g', '500g', '1 Kg', '500ml', '1 Ltr', 'Pack of 2', 'Pack of 6'];
+const COMMON_COLORS = ['Black', 'White', 'Blue', 'Red', 'Green', 'Grey', 'Silver', 'Gold', 'Multi'];
+const COMMON_SPECS = ['Standard', 'Cotton', 'Plastic', 'Steel', 'Glass', 'Organic', 'Digital', 'Heavy Duty'];
+const COMMON_DEPARTMENTS = ['General', 'Grocery', 'Electronics', 'Apparel', 'Hardware', 'Pharmacy', 'Cosmetics', 'Stationery'];
 
 export const ProductModal: React.FC<ProductModalProps> = ({
   isOpen,
@@ -43,7 +43,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     size: '',
     color: '',
     fabric: '',
-    gender: "Men's Wear",
+    gender: '',
     brand: '',
     rack_location: '',
     purchase_price: 0,
@@ -75,7 +75,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         size: productToEdit.size || '',
         color: productToEdit.color || '',
         fabric: productToEdit.fabric || '',
-        gender: productToEdit.gender || "Men's Wear",
+        gender: productToEdit.gender || '',
         brand: productToEdit.brand || '',
         rack_location: productToEdit.rack_location || '',
         purchase_price: productToEdit.purchase_price,
@@ -85,9 +85,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         hsn_code: productToEdit.hsn_code || '',
       });
       setIsCustomGst(!COMMON_GST_RATES.includes(productToEdit.gst_rate));
-      setIsCustomSize(Boolean(productToEdit.size && !TEXTILE_SIZES.includes(productToEdit.size)));
-      setIsCustomColor(Boolean(productToEdit.color && !TEXTILE_COLORS.includes(productToEdit.color)));
-      setIsCustomFabric(Boolean(productToEdit.fabric && !TEXTILE_FABRICS.includes(productToEdit.fabric)));
+      setIsCustomSize(Boolean(productToEdit.size && !COMMON_VARIANTS.includes(productToEdit.size)));
+      setIsCustomColor(Boolean(productToEdit.color && !COMMON_COLORS.includes(productToEdit.color)));
+      setIsCustomFabric(Boolean(productToEdit.fabric && !COMMON_SPECS.includes(productToEdit.fabric)));
     } else {
       let isCancelled = false;
       productApi.getNextProductCode().then((code) => {
@@ -105,7 +105,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         size: '',
         color: '',
         fabric: '',
-        gender: "Men's Wear",
+        gender: '',
         brand: '',
         rack_location: '',
         purchase_price: 0,
@@ -357,12 +357,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             </div>
           </div>
 
-          {/* Textile & Garment Specifications */}
+          {/* Optional Product Attributes */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-            {/* Size Dropdown */}
+            {/* Variant / Size */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-semibold text-slate-700">Size</label>
+                <label className="font-semibold text-slate-700">Variant / Size</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -377,7 +377,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {isCustomSize ? (
                 <input
                   type="text"
-                  placeholder="e.g. 40, XL, Free Size"
+                  placeholder="e.g. 500g, 1L, 64GB, XL"
                   value={formData.size || ''}
                   onChange={(e) => setFormData({ ...formData, size: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
@@ -395,21 +395,21 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                 >
-                  <option value="">-- Select Size --</option>
-                  {TEXTILE_SIZES.map((sz) => (
+                  <option value="">-- Select Variant --</option>
+                  {COMMON_VARIANTS.map((sz) => (
                     <option key={sz} value={sz}>
                       {sz}
                     </option>
                   ))}
-                  <option value="CUSTOM">+ Other Custom Size...</option>
+                  <option value="CUSTOM">+ Other Custom Variant...</option>
                 </select>
               )}
             </div>
 
-            {/* Color Dropdown */}
+            {/* Color / Pack */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-semibold text-slate-700">Color / Shade</label>
+                <label className="font-semibold text-slate-700">Color / Type</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -424,7 +424,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {isCustomColor ? (
                 <input
                   type="text"
-                  placeholder="e.g. Navy Blue, White, Maroon"
+                  placeholder="e.g. Black, Blue, Pack"
                   value={formData.color || ''}
                   onChange={(e) => setFormData({ ...formData, color: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
@@ -443,7 +443,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                 >
                   <option value="">-- Select Color --</option>
-                  {TEXTILE_COLORS.map((col) => (
+                  {COMMON_COLORS.map((col) => (
                     <option key={col} value={col}>
                       {col}
                     </option>
@@ -453,10 +453,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               )}
             </div>
 
-            {/* Fabric Dropdown */}
+            {/* Material / Spec */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-semibold text-slate-700">Fabric / Material</label>
+                <label className="font-semibold text-slate-700">Material / Spec</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -471,7 +471,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {isCustomFabric ? (
                 <input
                   type="text"
-                  placeholder="e.g. Cotton, Pure Silk"
+                  placeholder="e.g. Steel, Organic, Cotton"
                   value={formData.fabric || ''}
                   onChange={(e) => setFormData({ ...formData, fabric: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
@@ -489,29 +489,29 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                 >
-                  <option value="">-- Select Fabric --</option>
-                  {TEXTILE_FABRICS.map((f) => (
+                  <option value="">-- Select Spec --</option>
+                  {COMMON_SPECS.map((f) => (
                     <option key={f} value={f}>
                       {f}
                     </option>
                   ))}
-                  <option value="CUSTOM">+ Other Custom Fabric...</option>
+                  <option value="CUSTOM">+ Other Custom Spec...</option>
                 </select>
               )}
             </div>
 
-            {/* Gender / Section */}
+            {/* Department / Section */}
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Section
+                Department / Section
               </label>
               <select
                 value={formData.gender || ''}
                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 font-medium"
               >
-                <option value="">-- Select Section --</option>
-                {TEXTILE_GENDERS.map((g) => (
+                <option value="">-- Select Department --</option>
+                {COMMON_DEPARTMENTS.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
@@ -526,7 +526,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               </label>
               <input
                 type="text"
-                placeholder="e.g. Ramraj, Otto"
+                placeholder="e.g. Samsung, Tata, Nike"
                 value={formData.brand || ''}
                 onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"

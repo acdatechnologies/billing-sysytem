@@ -156,7 +156,29 @@ class ApiClient {
     return (res['businesses'] as List?) ?? [];
   }
 
+  static Future<void> adminCreateCompany(Map<String, dynamic> payload) async {
+    await request('/admin/businesses', method: 'POST', body: payload);
+  }
+
   static Future<void> adminUpdatePlan(String businessId, Map<String, dynamic> payload) async {
     await request('/admin/businesses/$businessId/plan', method: 'PATCH', body: payload);
+  }
+
+  static Future<List<dynamic>> adminListUsers(String businessId) async {
+    final res = await request('/admin/businesses/$businessId/users') as Map<String, dynamic>;
+    return (res['users'] as List?) ?? [];
+  }
+
+  static Future<void> adminCreateUser(String businessId, Map<String, dynamic> payload) async {
+    await request('/admin/businesses/$businessId/users', method: 'POST', body: payload);
+  }
+
+  static Future<List<dynamic>> adminListUserGroups() async {
+    final res = await request('/admin/user-groups') as Map<String, dynamic>;
+    return (res['groups'] as List?) ?? [];
+  }
+
+  static Future<void> adminCreateUserGroup(Map<String, dynamic> payload) async {
+    await request('/admin/user-groups', method: 'POST', body: payload);
   }
 }

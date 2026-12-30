@@ -65,6 +65,8 @@ export const Header: React.FC<HeaderProps> = ({
         return { title: 'Sales & Tax Reports', subtitle: 'In-depth financial reports, GST summaries & export' };
       case 'settings':
         return { title: 'Software Settings', subtitle: 'Store details, printer setup, cloud sync and backup' };
+      case 'subscription':
+        return { title: 'My Subscription', subtitle: 'Current plan, trial days & upgrade options' };
       case 'admin':
         return { title: 'Super Admin', subtitle: 'Manage tenant subscriptions, trials, and shop accounts' };
       default:

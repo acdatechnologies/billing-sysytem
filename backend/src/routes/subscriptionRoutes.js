@@ -5,6 +5,13 @@ import {
   getSubscriptionStatus,
   listAllBusinesses,
   updateBusinessSubscription,
+  createCompanyByAdmin,
+  listCompanyUsers,
+  createCompanyUser,
+  updateCompanyUser,
+  listUserGroups,
+  createUserGroup,
+  updateUserGroup,
 } from '../controllers/subscriptionController.js';
 
 export const subscriptionRouter = express.Router();
@@ -13,4 +20,15 @@ subscriptionRouter.get('/status', authenticateBusiness, getSubscriptionStatus);
 export const adminRouter = express.Router();
 adminRouter.use(authenticateBusiness, requireSuperAdmin);
 adminRouter.get('/businesses', listAllBusinesses);
+adminRouter.post('/businesses', createCompanyByAdmin);
 adminRouter.patch('/businesses/:businessId/plan', updateBusinessSubscription);
+
+// Company Users
+adminRouter.get('/businesses/:businessId/users', listCompanyUsers);
+adminRouter.post('/businesses/:businessId/users', createCompanyUser);
+adminRouter.patch('/users/:userId', updateCompanyUser);
+
+// User Groups (Screen-level permissions)
+adminRouter.get('/user-groups', listUserGroups);
+adminRouter.post('/user-groups', createUserGroup);
+adminRouter.put('/user-groups/:groupId', updateUserGroup);

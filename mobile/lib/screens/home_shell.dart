@@ -3,6 +3,7 @@ import 'dashboard_screen.dart';
 import 'billing_screen.dart';
 import 'products_screen.dart';
 import 'history_screen.dart';
+import 'subscription_screen.dart';
 import 'super_admin_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -29,22 +30,53 @@ class _HomeShellState extends State<HomeShell> {
     final businessId = widget.subscription['businessId']?.toString() ?? '';
     final plan = widget.subscription['plan']?.toString() ?? 'TRIAL';
     final days = widget.subscription['daysRemaining'] ?? 0;
+    final allowedRaw = (widget.subscription['allowedScreens'] as List?)?.map((e) => e.toString()).toList();
 
-    final pages = <Widget>[
-      DashboardScreen(onNewBill: () => setState(() => _index = 1)),
-      const BillingScreen(),
-      const ProductsScreen(),
-      const HistoryScreen(),
-      if (isAdmin) const SuperAdminScreen(),
+    bool canAccess(String key) {
+      if (isAdmin || allowedRaw == null || allowedRaw.isEmpty) return true;
+      return allowedRaw.contains(key);
+    }
+
+    final tabs = <({String key, Widget page, NavigationDestination dest})>[
+      if (canAccess('dashboard'))
+        (
+          key: 'dashboard',
+          page: DashboardScreen(onNewBill: () => setState(() => _index = 1)),
+          dest: const NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Home'),
+        ),
+      if (canAccess('billing'))
+        (
+          key: 'billing',
+          page: const BillingScreen(),
+          dest: const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Bill'),
+        ),
+      if (canAccess('products'))
+        (
+          key: 'products',
+          page: const ProductsScreen(),
+          dest: const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
+        ),
+      if (canAccess('history'))
+        (
+          key: 'history',
+          page: const HistoryScreen(),
+          dest: const NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+        ),
+      if (canAccess('subscription'))
+        (
+          key: 'subscription',
+          page: SubscriptionScreen(subscription: widget.subscription),
+          dest: const NavigationDestination(icon: Icon(Icons.workspace_premium_outlined), label: 'Plan'),
+        ),
+      if (isAdmin)
+        (
+          key: 'admin',
+          page: const SuperAdminScreen(),
+          dest: const NavigationDestination(icon: Icon(Icons.shield_outlined), label: 'Admin'),
+        ),
     ];
 
-    final destinations = <NavigationDestination>[
-      const NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Home'),
-      const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Bill'),
-      const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
-      const NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-      if (isAdmin) const NavigationDestination(icon: Icon(Icons.shield_outlined), label: 'Admin'),
-    ];
+    final safeIndex = _index < tabs.length ? _index : 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -68,12 +100,14 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      body: pages[_index < pages.length ? _index : 0],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index < destinations.length ? _index : 0,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: destinations,
-      ),
+      body: tabs.isEmpty ? const Center(child: Text('No screens assigned')) : tabs[safeIndex].page,
+      bottomNavigationBar: tabs.length < 2
+          ? null
+          : NavigationBar(
+              selectedIndex: safeIndex,
+              onDestinationSelected: (i) => setState(() => _index = i),
+              destinations: tabs.map((t) => t.dest).toList(),
+            ),
     );
   }
 }
