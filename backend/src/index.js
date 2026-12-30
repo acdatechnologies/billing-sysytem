@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
+import { seedDefaults } from './config/seed.js';
 import { apiRouter } from './routes/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -32,8 +33,9 @@ app.use('/api/v1', apiRouter);
 // Global Error Handler
 app.use(errorHandler);
 
-// Connect to Database and Start Server
-connectDB().then(() => {
+// Connect to Database, Seed Defaults, and Start Server
+connectDB().then(async () => {
+  await seedDefaults();
   app.listen(PORT, () => {
     console.log(`[Backend Server] VND Tech Billing API running on port ${PORT}`);
     console.log(`[Backend Server] Health check: http://localhost:${PORT}/api/health`);
