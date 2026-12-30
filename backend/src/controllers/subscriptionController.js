@@ -98,10 +98,17 @@ export async function getSubscriptionStatus(req, res, next) {
 
 export async function listAllBusinesses(req, res, next) {
   try {
-    const businesses = await Business.find({})
-      .select('-passwordHash')
-      .sort({ createdAt: -1 })
-      .lean();
+    const isAll = req.query.all === 'true';
+    const page = Math.max(parseInt(String(req.query.page || '1'), 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit || '10'), 10) || 10, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const totalCount = await Business.countDocuments({});
+    const query = Business.find({}).select('-passwordHash').sort({ createdAt: -1 });
+    if (!isAll) {
+      query.skip(skip).limit(limit);
+    }
+    const businesses = await query.lean();
 
     const now = Date.now();
     const enriched = businesses.map((b) => {
@@ -130,6 +137,10 @@ export async function listAllBusinesses(req, res, next) {
     res.json({
       success: true,
       count: enriched.length,
+      totalCount,
+      page: isAll ? 1 : page,
+      limit: isAll ? totalCount : limit,
+      totalPages: isAll ? 1 : Math.max(1, Math.ceil(totalCount / limit)),
       businesses: enriched,
     });
   } catch (err) {
@@ -191,6 +202,12 @@ export async function createCompanyByAdmin(req, res, next) {
       panNumber,
       gstin,
       address,
+      country,
+      state,
+      city,
+      pincode,
+      businessType,
+      businessCategory,
       userGroupId,
       trialDays = 14,
     } = req.body;
@@ -226,6 +243,12 @@ export async function createCompanyByAdmin(req, res, next) {
       panNumber: (panNumber || '').trim().toUpperCase(),
       gstin: (gstin || '').trim().toUpperCase(),
       address: (address || '').trim(),
+      country: (country || '').trim(),
+      state: (state || '').trim() || 'Tamil Nadu',
+      city: (city || '').trim(),
+      pincode: (pincode || '').trim(),
+      businessType: (businessType || '').trim(),
+      businessCategory: (businessCategory || '').trim(),
       userGroupId: (userGroupId || '').trim(),
       plan: 'TRIAL',
       planStatus: 'ACTIVE',
@@ -244,6 +267,13 @@ export async function createCompanyByAdmin(req, res, next) {
         email: business.email,
         phone: business.phone,
         panNumber: business.panNumber,
+        address: business.address,
+        country: business.country,
+        state: business.state,
+        city: business.city,
+        pincode: business.pincode,
+        businessType: business.businessType,
+        businessCategory: business.businessCategory,
         userGroupId: business.userGroupId,
         plan: business.plan,
         planStatus: business.planStatus,
@@ -259,7 +289,22 @@ export async function createCompanyByAdmin(req, res, next) {
 export async function updateCompanyByAdmin(req, res, next) {
   try {
     const { businessId } = req.params;
-    const { name, email, password, phone, panNumber, gstin, address, userGroupId } = req.body;
+    const {
+      name,
+      email,
+      password,
+      phone,
+      panNumber,
+      gstin,
+      address,
+      country,
+      state,
+      city,
+      pincode,
+      businessType,
+      businessCategory,
+      userGroupId,
+    } = req.body;
 
     const business = await Business.findOne({ businessId });
     if (!business) {
@@ -271,6 +316,12 @@ export async function updateCompanyByAdmin(req, res, next) {
     if (panNumber !== undefined) business.panNumber = panNumber.trim().toUpperCase();
     if (gstin !== undefined) business.gstin = gstin.trim().toUpperCase();
     if (address !== undefined) business.address = address.trim();
+    if (country !== undefined) business.country = country.trim();
+    if (state !== undefined) business.state = state.trim();
+    if (city !== undefined) business.city = city.trim();
+    if (pincode !== undefined) business.pincode = pincode.trim();
+    if (businessType !== undefined) business.businessType = businessType.trim();
+    if (businessCategory !== undefined) business.businessCategory = businessCategory.trim();
     if (userGroupId !== undefined) business.userGroupId = userGroupId.trim();
 
     if (email !== undefined) {
@@ -310,6 +361,13 @@ export async function updateCompanyByAdmin(req, res, next) {
         phone: business.phone,
         panNumber: business.panNumber,
         gstin: business.gstin,
+        address: business.address,
+        country: business.country,
+        state: business.state,
+        city: business.city,
+        pincode: business.pincode,
+        businessType: business.businessType,
+        businessCategory: business.businessCategory,
         userGroupId: business.userGroupId,
         plan: business.plan,
         planStatus: business.planStatus,
@@ -346,7 +404,17 @@ export async function deleteCompanyByAdmin(req, res, next) {
 export async function listCompanyUsers(req, res, next) {
   try {
     const { businessId } = req.params;
-    const users = await User.find({ businessId }).select('-passwordHash').sort({ createdAt: -1 }).lean();
+    const isAll = req.query.all === 'true';
+    const page = Math.max(parseInt(String(req.query.page || '1'), 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit || '10'), 10) || 10, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const totalCount = await User.countDocuments({ businessId });
+    const query = User.find({ businessId }).select('-passwordHash').sort({ createdAt: -1 });
+    if (!isAll) {
+      query.skip(skip).limit(limit);
+    }
+    const users = await query.lean();
     const groups = await UserGroup.find({}).lean();
     const groupMap = new Map(groups.map((g) => [g.groupId, g]));
 
@@ -356,7 +424,15 @@ export async function listCompanyUsers(req, res, next) {
       allowedScreens: groupMap.get(u.userGroupId)?.allowedScreens || ['dashboard', 'billing', 'history'],
     }));
 
-    res.json({ success: true, users: enriched });
+    res.json({
+      success: true,
+      count: enriched.length,
+      totalCount,
+      page: isAll ? 1 : page,
+      limit: isAll ? totalCount : limit,
+      totalPages: isAll ? 1 : Math.max(1, Math.ceil(totalCount / limit)),
+      users: enriched,
+    });
   } catch (err) {
     next(err);
   }
@@ -480,8 +556,28 @@ export async function deleteCompanyUser(req, res, next) {
 // Super Admin: List User Groups
 export async function listUserGroups(req, res, next) {
   try {
-    const groups = await UserGroup.find({}).sort({ createdAt: 1 }).lean();
-    res.json({ success: true, groups, allScreens: ALL_SCREEN_KEYS });
+    const isAll = req.query.all === 'true';
+    const page = Math.max(parseInt(String(req.query.page || '1'), 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit || '10'), 10) || 10, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const totalCount = await UserGroup.countDocuments({});
+    const query = UserGroup.find({}).sort({ createdAt: 1 });
+    if (!isAll) {
+      query.skip(skip).limit(limit);
+    }
+    const groups = await query.lean();
+
+    res.json({
+      success: true,
+      count: groups.length,
+      totalCount,
+      page: isAll ? 1 : page,
+      limit: isAll ? totalCount : limit,
+      totalPages: isAll ? 1 : Math.max(1, Math.ceil(totalCount / limit)),
+      groups,
+      allScreens: ALL_SCREEN_KEYS,
+    });
   } catch (err) {
     next(err);
   }

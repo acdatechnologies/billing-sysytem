@@ -194,9 +194,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           }`}
                         >
                           <SubIcon className={`w-3.5 h-3.5 ${isSubActive ? 'text-white' : 'text-slate-400'}`} />
-                          <span>
-                            {idx + 1}. {sub.label}
-                          </span>
+                          <span>{sub.label}</span>
                         </button>
                       );
                     })}

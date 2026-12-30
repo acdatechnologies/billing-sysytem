@@ -32,6 +32,12 @@ export interface AdminBusinessRecord {
   panNumber?: string;
   gstin?: string;
   address?: string;
+  country?: string;
+  state?: string;
+  city?: string;
+  pincode?: string;
+  businessType?: string;
+  businessCategory?: string;
   userGroupId?: string;
   plan: 'TRIAL' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
   planStatus: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
@@ -72,11 +78,31 @@ export const subscriptionApi = {
     return res.subscription;
   },
 
-  async listBusinesses(): Promise<AdminBusinessRecord[]> {
-    const res = await restRequest<{ success: boolean; businesses: AdminBusinessRecord[] }>(
-      '/admin/businesses'
-    );
-    return res.businesses || [];
+  async listBusinesses(page = 1, limit = 10, all = false): Promise<AdminBusinessRecord[]> {
+    const res = await this.listBusinessesPaginated(page, limit, all);
+    return res.businesses;
+  },
+
+  async listBusinessesPaginated(
+    page = 1,
+    limit = 10,
+    all = false
+  ): Promise<{ businesses: AdminBusinessRecord[]; totalCount: number; page: number; totalPages: number }> {
+    const query = all ? '?all=true' : `?page=${page}&limit=${limit}`;
+    const res = await restRequest<{
+      success: boolean;
+      businesses: AdminBusinessRecord[];
+      totalCount?: number;
+      page?: number;
+      totalPages?: number;
+    }>(`/admin/businesses${query}`);
+    const businesses = res.businesses || [];
+    return {
+      businesses,
+      totalCount: res.totalCount ?? businesses.length,
+      page: res.page ?? page,
+      totalPages: res.totalPages ?? 1,
+    };
   },
 
   async createCompany(payload: {
@@ -87,6 +113,12 @@ export const subscriptionApi = {
     panNumber?: string;
     gstin?: string;
     address?: string;
+    country?: string;
+    state?: string;
+    city?: string;
+    pincode?: string;
+    businessType?: string;
+    businessCategory?: string;
     userGroupId?: string;
     trialDays?: number;
   }): Promise<AdminBusinessRecord> {
@@ -110,6 +142,12 @@ export const subscriptionApi = {
       panNumber?: string;
       gstin?: string;
       address?: string;
+      country?: string;
+      state?: string;
+      city?: string;
+      pincode?: string;
+      businessType?: string;
+      businessCategory?: string;
       userGroupId?: string;
     }
   ): Promise<AdminBusinessRecord> {
@@ -144,11 +182,30 @@ export const subscriptionApi = {
     });
   },
 
-  async listCompanyUsers(businessId: string): Promise<CompanyUserRecord[]> {
-    const res = await restRequest<{ success: boolean; users: CompanyUserRecord[] }>(
-      `/admin/businesses/${encodeURIComponent(businessId)}/users`
-    );
-    return res.users || [];
+  async listCompanyUsers(businessId: string, page = 1, limit = 10): Promise<CompanyUserRecord[]> {
+    const res = await this.listCompanyUsersPaginated(businessId, page, limit);
+    return res.users;
+  },
+
+  async listCompanyUsersPaginated(
+    businessId: string,
+    page = 1,
+    limit = 10
+  ): Promise<{ users: CompanyUserRecord[]; totalCount: number; page: number; totalPages: number }> {
+    const res = await restRequest<{
+      success: boolean;
+      users: CompanyUserRecord[];
+      totalCount?: number;
+      page?: number;
+      totalPages?: number;
+    }>(`/admin/businesses/${encodeURIComponent(businessId)}/users?page=${page}&limit=${limit}`);
+    const users = res.users || [];
+    return {
+      users,
+      totalCount: res.totalCount ?? users.length,
+      page: res.page ?? page,
+      totalPages: res.totalPages ?? 1,
+    };
   },
 
   async createCompanyUser(
@@ -194,13 +251,34 @@ export const subscriptionApi = {
     });
   },
 
-  async listUserGroups(): Promise<{ groups: UserGroupRecord[]; allScreens: string[] }> {
+  async listUserGroups(
+    page = 1,
+    limit = 10,
+    all = false
+  ): Promise<{
+    groups: UserGroupRecord[];
+    allScreens: string[];
+    totalCount: number;
+    page: number;
+    totalPages: number;
+  }> {
+    const query = all ? '?all=true' : `?page=${page}&limit=${limit}`;
     const res = await restRequest<{
       success: boolean;
       groups: UserGroupRecord[];
       allScreens: string[];
-    }>('/admin/user-groups');
-    return { groups: res.groups || [], allScreens: res.allScreens || [] };
+      totalCount?: number;
+      page?: number;
+      totalPages?: number;
+    }>(`/admin/user-groups${query}`);
+    const groups = res.groups || [];
+    return {
+      groups,
+      allScreens: res.allScreens || [],
+      totalCount: res.totalCount ?? groups.length,
+      page: res.page ?? page,
+      totalPages: res.totalPages ?? 1,
+    };
   },
 
   async createUserGroup(payload: {

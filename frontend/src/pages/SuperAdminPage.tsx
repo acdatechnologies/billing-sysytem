@@ -19,7 +19,7 @@ import {
   UserGroupRecord,
   subscriptionApi,
 } from '../api/subscriptionApi';
-import { useToast, DeleteConfirmModal } from '../components/common';
+import { useToast, DeleteConfirmModal, Pagination } from '../components/common';
 import { locationApi } from '../api/locationApi';
 
 const SCREEN_LABELS: Record<string, string> = {
@@ -70,10 +70,25 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
   }, [section]);
 
   const [businesses, setBusinesses] = useState<AdminBusinessRecord[]>([]);
+  const [allBusinesses, setAllBusinesses] = useState<AdminBusinessRecord[]>([]);
   const [groups, setGroups] = useState<UserGroupRecord[]>([]);
+  const [allGroups, setAllGroups] = useState<UserGroupRecord[]>([]);
   const [allScreens, setAllScreens] = useState<string[]>(Object.keys(SCREEN_LABELS));
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>('');
   const [companyUsers, setCompanyUsers] = useState<CompanyUserRecord[]>([]);
+
+  const PAGE_SIZE = 10;
+  const [companyPage, setCompanyPage] = useState(1);
+  const [companyTotal, setCompanyTotal] = useState(0);
+  const [companyTotalPages, setCompanyTotalPages] = useState(1);
+
+  const [userPage, setUserPage] = useState(1);
+  const [userTotal, setUserTotal] = useState(0);
+  const [userTotalPages, setUserTotalPages] = useState(1);
+
+  const [groupPage, setGroupPage] = useState(1);
+  const [groupTotal, setGroupTotal] = useState(0);
+  const [groupTotalPages, setGroupTotalPages] = useState(1);
 
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -128,39 +143,55 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
   const loadAll = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [bizList, grpRes] = await Promise.all([
-        subscriptionApi.listBusinesses(),
-        subscriptionApi.listUserGroups(),
+      const [bizPageRes, bizAllRes, grpPageRes, grpAllRes] = await Promise.all([
+        subscriptionApi.listBusinessesPaginated(companyPage, PAGE_SIZE),
+        subscriptionApi.listBusinessesPaginated(1, PAGE_SIZE, true),
+        subscriptionApi.listUserGroups(groupPage, PAGE_SIZE),
+        subscriptionApi.listUserGroups(1, PAGE_SIZE, true),
       ]);
-      setBusinesses(bizList);
-      setGroups(grpRes.groups);
-      if (grpRes.allScreens.length > 0) setAllScreens(grpRes.allScreens);
-      if (!selectedBusinessId && bizList.length > 0) {
-        const firstNonAdmin = bizList.find((b) => !b.isSuperAdmin) || bizList[0];
+      setBusinesses(bizPageRes.businesses);
+      setCompanyTotal(bizPageRes.totalCount);
+      setCompanyTotalPages(bizPageRes.totalPages);
+      setAllBusinesses(bizAllRes.businesses);
+
+      setGroups(grpPageRes.groups);
+      setGroupTotal(grpPageRes.totalCount);
+      setGroupTotalPages(grpPageRes.totalPages);
+      setAllGroups(grpAllRes.groups);
+
+      if (grpAllRes.allScreens.length > 0) setAllScreens(grpAllRes.allScreens);
+      if (!selectedBusinessId && bizAllRes.businesses.length > 0) {
+        const firstNonAdmin =
+          bizAllRes.businesses.find((b) => !b.isSuperAdmin) || bizAllRes.businesses[0];
         setSelectedBusinessId(firstNonAdmin.businessId);
       }
-      if (!userGroupId && grpRes.groups.length > 0) {
-        setUserGroupId(grpRes.groups[0].groupId);
+      if (!userGroupId && grpAllRes.groups.length > 0) {
+        setUserGroupId(grpAllRes.groups[0].groupId);
       }
-      if (!compUserGroupId && grpRes.groups.length > 0) {
-        setCompUserGroupId(grpRes.groups[0].groupId);
+      if (!compUserGroupId && grpAllRes.groups.length > 0) {
+        setCompUserGroupId(grpAllRes.groups[0].groupId);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load admin data.');
     } finally {
       setIsLoading(false);
     }
-  }, [toast, selectedBusinessId, userGroupId]);
+  }, [toast, selectedBusinessId, userGroupId, compUserGroupId, companyPage, groupPage]);
 
-  const loadUsersForSelected = useCallback(async (bizId: string) => {
-    if (!bizId) return;
-    try {
-      const users = await subscriptionApi.listCompanyUsers(bizId);
-      setCompanyUsers(users);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to load users.');
-    }
-  }, [toast]);
+  const loadUsersForSelected = useCallback(
+    async (bizId: string, page = userPage) => {
+      if (!bizId) return;
+      try {
+        const res = await subscriptionApi.listCompanyUsersPaginated(bizId, page, PAGE_SIZE);
+        setCompanyUsers(res.users);
+        setUserTotal(res.totalCount);
+        setUserTotalPages(res.totalPages);
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to load users.');
+      }
+    },
+    [toast, userPage]
+  );
 
   useEffect(() => {
     loadAll();
@@ -759,120 +790,149 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
             </form>
           )}
 
-          <div className="space-y-3">
-            {businesses.map((b) => {
-              const isBusy = updatingId === b.businessId;
-              return (
-                <div
-                  key={b.businessId}
-                  className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Store className="w-4 h-4 text-rose-600" />
-                      <span className="font-bold text-sm text-slate-900">{b.name}</span>
-                      {b.isSuperAdmin && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 flex items-center gap-1">
-                          <Crown className="w-3 h-3" /> ADMIN
-                        </span>
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          b.effectiveStatus === 'ACTIVE'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : b.effectiveStatus === 'EXPIRED'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-red-100 text-red-700'
-                        }`}
-                      >
-                        {b.effectiveStatus}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                        {b.plan}
-                      </span>
-                      {!b.isSuperAdmin && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">
-                          {groups.find((g) => g.groupId === b.userGroupId)?.name || 'All Screens (No Group)'}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-                      <span>{b.email}</span>
-                      <span>Ph: {b.phone}</span>
-                      {b.panNumber && <span className="font-mono">PAN: {b.panNumber}</span>}
-                      {(b.city || b.state || b.country) && (
-                        <span>
-                          {[b.city, b.state, b.country].filter(Boolean).join(', ')}
-                        </span>
-                      )}
-                      {b.address && <span>Addr: {b.address}</span>}
-                      <span className="font-mono text-[11px]">
-                        Schema: {b.schemaName || b.businessId}
-                      </span>
-                      <span className="flex items-center gap-1 text-slate-700 font-medium">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        {b.plan === 'LIFETIME' || b.isSuperAdmin
-                          ? 'Unlimited'
-                          : `${b.daysRemaining} days left`}
-                      </span>
-                    </div>
-                  </div>
-
-                  {!b.isSuperAdmin && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleEditCompanyClick(b)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <Pencil className="w-3.5 h-3.5" /> Edit
-                      </button>
-                      {b.effectiveStatus === 'SUSPENDED' ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            handlePlanAction(
-                              b.businessId,
-                              { planStatus: 'ACTIVE', isActive: true },
-                              `Reactivated ${b.name}`
-                            )
-                          }
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Activate
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            handlePlanAction(
-                              b.businessId,
-                              { planStatus: 'SUSPENDED', isActive: false },
-                              `Suspended ${b.name}`
-                            )
-                          }
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold disabled:opacity-50"
-                        >
-                          <XCircle className="w-3.5 h-3.5" /> Suspend
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setDeleteTarget({ type: 'company', item: b })}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-rose-700 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Delete
-                      </button>
-                    </div>
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-16">S.No</th>
+                    <th className="px-4 py-3 font-semibold">Company</th>
+                    <th className="px-4 py-3 font-semibold">Contact & PAN</th>
+                    <th className="px-4 py-3 font-semibold">Schema / Group</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {businesses.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                        No companies found.
+                      </td>
+                    </tr>
+                  ) : (
+                    businesses.map((b, idx) => {
+                      const isBusy = updatingId === b.businessId;
+                      const sNo = (companyPage - 1) * PAGE_SIZE + idx + 1;
+                      const grpName =
+                        allGroups.find((g) => g.groupId === b.userGroupId)?.name ||
+                        'All Screens';
+                      return (
+                        <tr key={b.businessId} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-mono font-semibold text-slate-500">{sNo}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                              <Store className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
+                              <span>{b.name}</span>
+                              {b.isSuperAdmin && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-700 inline-flex items-center gap-0.5">
+                                  <Crown className="w-2.5 h-2.5" /> ADMIN
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{b.email}</div>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            <div>Ph: {b.phone}</div>
+                            {b.panNumber && <div className="font-mono text-[11px]">PAN: {b.panNumber}</div>}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-mono text-[11px] text-slate-600">
+                              {b.schemaName || b.businessId}
+                            </div>
+                            {!b.isSuperAdmin && (
+                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">
+                                {grpName}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                b.effectiveStatus === 'ACTIVE'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : b.effectiveStatus === 'EXPIRED'
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
+                            >
+                              {b.effectiveStatus}
+                            </span>
+                            <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {b.plan === 'LIFETIME' || b.isSuperAdmin
+                                ? 'Unlimited'
+                                : `${b.daysRemaining}d left`}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            {!b.isSuperAdmin && (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleEditCompanyClick(b)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-semibold disabled:opacity-50"
+                                >
+                                  <Pencil className="w-3 h-3" /> Edit
+                                </button>
+                                {b.effectiveStatus === 'SUSPENDED' ? (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      handlePlanAction(
+                                        b.businessId,
+                                        { planStatus: 'ACTIVE', isActive: true },
+                                        `Reactivated ${b.name}`
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900 text-white font-semibold disabled:opacity-50"
+                                  >
+                                    <CheckCircle2 className="w-3 h-3" /> Activate
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      handlePlanAction(
+                                        b.businessId,
+                                        { planStatus: 'SUSPENDED', isActive: false },
+                                        `Suspended ${b.name}`
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-semibold disabled:opacity-50"
+                                  >
+                                    <XCircle className="w-3 h-3" /> Suspend
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setDeleteTarget({ type: 'company', item: b })}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-rose-50 border border-slate-200 text-rose-700 font-semibold disabled:opacity-50"
+                                >
+                                  <Trash2 className="w-3 h-3" /> Delete
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
-                </div>
-              );
-            })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              currentPage={companyPage}
+              totalPages={companyTotalPages}
+              totalItems={companyTotal}
+              pageSize={PAGE_SIZE}
+              onPageChange={setCompanyPage}
+              itemName="companies"
+            />
           </div>
         </div>
       )}
@@ -884,10 +944,13 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
             <label className="text-xs font-bold text-slate-700">Select Company:</label>
             <select
               value={selectedBusinessId}
-              onChange={(e) => setSelectedBusinessId(e.target.value)}
+              onChange={(e) => {
+                setSelectedBusinessId(e.target.value);
+                setUserPage(1);
+              }}
               className="p-2 border border-slate-300 rounded-lg text-xs font-medium min-w-[240px]"
             >
-              {businesses.map((b) => (
+              {allBusinesses.map((b) => (
                 <option key={b.businessId} value={b.businessId}>
                   {b.name}
                 </option>
@@ -962,79 +1025,114 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
             </div>
           </form>
 
-          <div className="space-y-2">
-            {companyUsers.length === 0 ? (
-              <div className="bg-white p-6 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
-                No staff users created for this company yet.
-              </div>
-            ) : (
-              companyUsers.map((u) => (
-                <div
-                  key={u.userId}
-                  className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div>
-                    <p className="font-bold text-sm text-slate-900">{u.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {u.email} • Group: <strong>{u.userGroupName}</strong>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={u.userGroupId || ''}
-                      onChange={async (e) => {
-                        await subscriptionApi.updateCompanyUser(u.userId, {
-                          userGroupId: e.target.value,
-                        });
-                        toast.success('Updated user group');
-                        loadUsersForSelected(selectedBusinessId);
-                      }}
-                      className="p-1.5 border border-slate-300 rounded-lg text-xs"
-                    >
-                      {groups.map((g) => (
-                        <option key={g.groupId} value={g.groupId}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => handleEditUserClick(u)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await subscriptionApi.updateCompanyUser(u.userId, {
-                          isActive: !u.isActive,
-                        });
-                        toast.success(u.isActive ? 'User disabled' : 'User enabled');
-                        loadUsersForSelected(selectedBusinessId);
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                        u.isActive
-                          ? 'bg-red-50 text-red-700 border border-red-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}
-                    >
-                      {u.isActive ? 'Disable' : 'Enable'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget({ type: 'user', item: u })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-rose-700 border border-slate-200 hover:bg-rose-50 hover:border-rose-200"
-                      title="Delete User"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-16">S.No</th>
+                    <th className="px-4 py-3 font-semibold">User Name</th>
+                    <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">User Group</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {companyUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                        No staff users created for this company yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    companyUsers.map((u, idx) => {
+                      const sNo = (userPage - 1) * PAGE_SIZE + idx + 1;
+                      return (
+                        <tr key={u.userId} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-mono font-semibold text-slate-500">{sNo}</td>
+                          <td className="px-4 py-3 font-bold text-slate-900">{u.name}</td>
+                          <td className="px-4 py-3 text-slate-600">{u.email}</td>
+                          <td className="px-4 py-3">
+                            <select
+                              value={u.userGroupId || ''}
+                              onChange={async (e) => {
+                                await subscriptionApi.updateCompanyUser(u.userId, {
+                                  userGroupId: e.target.value,
+                                });
+                                toast.success('Updated user group');
+                                loadUsersForSelected(selectedBusinessId);
+                              }}
+                              className="p-1.5 border border-slate-300 rounded-md text-xs"
+                            >
+                              {allGroups.map((g) => (
+                                <option key={g.groupId} value={g.groupId}>
+                                  {g.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                u.isActive
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
+                            >
+                              {u.isActive ? 'ACTIVE' : 'DISABLED'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleEditUserClick(u)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-semibold"
+                              >
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await subscriptionApi.updateCompanyUser(u.userId, {
+                                    isActive: !u.isActive,
+                                  });
+                                  toast.success(u.isActive ? 'User disabled' : 'User enabled');
+                                  loadUsersForSelected(selectedBusinessId);
+                                }}
+                                className={`px-2.5 py-1 rounded-md font-semibold ${
+                                  u.isActive
+                                    ? 'bg-red-50 text-red-700 border border-red-200'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                }`}
+                              >
+                                {u.isActive ? 'Disable' : 'Enable'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget({ type: 'user', item: u })}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 text-rose-700 border border-slate-200 hover:bg-rose-50 font-semibold"
+                              >
+                                <Trash2 className="w-3 h-3" /> Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              currentPage={userPage}
+              totalPages={userTotalPages}
+              totalItems={userTotal}
+              pageSize={PAGE_SIZE}
+              onPageChange={setUserPage}
+              itemName="users"
+            />
           </div>
         </div>
       )}
@@ -1122,44 +1220,81 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({ section = 'compa
             </div>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {groups.map((g) => (
-              <div key={g.groupId} className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-bold text-sm text-slate-900">{g.name}</h4>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-mono text-slate-400 mr-1">{g.groupId}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleEditGroupClick(g)}
-                      className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                      title="Edit Group"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget({ type: 'group', item: g })}
-                      className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                      title="Delete Group"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-                {g.description && <p className="text-xs text-slate-500">{g.description}</p>}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {g.allowedScreens.map((s) => (
-                    <span
-                      key={s}
-                      className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold"
-                    >
-                      {SCREEN_LABELS[s] || s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-16">S.No</th>
+                    <th className="px-4 py-3 font-semibold">Group Name</th>
+                    <th className="px-4 py-3 font-semibold">Description</th>
+                    <th className="px-4 py-3 font-semibold">Allowed Screens</th>
+                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {groups.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                        No user groups created yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    groups.map((g, idx) => {
+                      const sNo = (groupPage - 1) * PAGE_SIZE + idx + 1;
+                      return (
+                        <tr key={g.groupId} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-mono font-semibold text-slate-500">{sNo}</td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[10px] font-mono text-slate-400">{g.groupId}</div>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">{g.description || '-'}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1">
+                              {g.allowedScreens.map((s) => (
+                                <span
+                                  key={s}
+                                  className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold"
+                                >
+                                  {SCREEN_LABELS[s] || s}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleEditGroupClick(g)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-semibold"
+                              >
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget({ type: 'group', item: g })}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 text-rose-700 border border-slate-200 hover:bg-rose-50 font-semibold"
+                              >
+                                <Trash2 className="w-3 h-3" /> Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              currentPage={groupPage}
+              totalPages={groupTotalPages}
+              totalItems={groupTotal}
+              pageSize={PAGE_SIZE}
+              onPageChange={setGroupPage}
+              itemName="user groups"
+            />
           </div>
         </div>
       )}
