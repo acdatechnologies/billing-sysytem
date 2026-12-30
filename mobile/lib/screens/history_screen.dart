@@ -57,17 +57,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: status == 'CANCELLED' ? Colors.red.shade50 : Colors.green.shade50,
+                      backgroundColor: status == 'CANCELLED'
+                          ? Colors.red.shade50
+                          : (status == 'PENDING_SYNC' ? Colors.amber.shade50 : Colors.green.shade50),
                       child: Icon(
-                        Icons.receipt_long,
-                        color: status == 'CANCELLED' ? Colors.red : Colors.green.shade700,
+                        status == 'PENDING_SYNC' ? Icons.cloud_off : Icons.receipt_long,
+                        color: status == 'CANCELLED'
+                            ? Colors.red
+                            : (status == 'PENDING_SYNC' ? Colors.amber.shade800 : Colors.green.shade700),
                       ),
                     ),
                     title: Text(
                       '${inv['invoice_number'] ?? inv['invoiceNumber']} • ${inv['customer_name'] ?? inv['customerName'] ?? 'Walk-in'}',
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
-                    subtitle: Text('${inv['invoice_date'] ?? inv['invoiceDate']} • ${inv['payment_method'] ?? inv['paymentMethod'] ?? 'CASH'}'),
+                    subtitle: Text(
+                      status == 'PENDING_SYNC'
+                          ? '${inv['invoice_date'] ?? inv['invoiceDate']} • PENDING SYNC'
+                          : '${inv['invoice_date'] ?? inv['invoiceDate']} • ${inv['payment_method'] ?? inv['paymentMethod'] ?? 'CASH'}',
+                    ),
                     trailing: Text(
                       '₹${total.toStringAsFixed(2)}',
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),

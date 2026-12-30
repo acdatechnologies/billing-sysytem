@@ -125,7 +125,7 @@ class _BillingScreenState extends State<BillingScreen> {
       final grand = double.parse(subtotal.toStringAsFixed(2));
       final invNum = 'MOB-${now.millisecondsSinceEpoch % 1000000}';
 
-      await ApiClient.createInvoice({
+      final res = await ApiClient.createInvoice({
         'invoiceNumber': invNum,
         'invoiceDate': dateStr,
         'customerName': _custNameCtrl.text.trim().isEmpty ? 'Walk-in Customer' : _custNameCtrl.text.trim(),
@@ -149,8 +149,15 @@ class _BillingScreenState extends State<BillingScreen> {
 
       if (mounted) {
         setState(() => _cart.clear());
+        final isOffline = res['offline'] == true;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bill $invNum saved (₹${grand.toStringAsFixed(2)})!')),
+          SnackBar(
+            content: Text(
+              isOffline
+                  ? 'Saved Offline ($invNum • ₹${grand.toStringAsFixed(2)}) — Will sync when online'
+                  : 'Bill $invNum saved (₹${grand.toStringAsFixed(2)})!',
+            ),
+          ),
         );
       }
     } catch (e) {

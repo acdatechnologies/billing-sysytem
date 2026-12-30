@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/api_client.dart';
+import '../services/local_db.dart';
 import 'dashboard_screen.dart';
 import 'billing_screen.dart';
 import 'products_screen.dart';
@@ -22,6 +24,27 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  int _pendingSyncCount = 0;
+  bool _syncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncInBackground();
+  }
+
+  Future<void> _syncInBackground() async {
+    final bizId = widget.subscription['businessId']?.toString();
+    if (bizId == null || bizId.isEmpty) return;
+    setState(() => _syncing = true);
+    try {
+      await ApiClient.syncPendingInvoices();
+      final count = await LocalDb.getPendingCount(bizId);
+      if (mounted) setState(() => _pendingSyncCount = count);
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +116,21 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         actions: [
+          IconButton(
+            onPressed: _syncing ? null : _syncInBackground,
+            tooltip: _pendingSyncCount > 0 ? 'Sync $_pendingSyncCount offline bills' : 'Sync Cloud',
+            icon: Badge(
+              isLabelVisible: _pendingSyncCount > 0,
+              label: Text('$_pendingSyncCount'),
+              child: _syncing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.sync, size: 20),
+            ),
+          ),
           IconButton(
             onPressed: widget.onLogout,
             tooltip: 'Sign Out',
